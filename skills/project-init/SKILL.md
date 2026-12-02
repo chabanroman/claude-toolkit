@@ -1,6 +1,8 @@
 ---
-description: Create or complete this repo's CLAUDE.md (what it is, stack, checks, Git policy, Linear binding, rules, project agents), enable the commit-msg hook, list what's still missing.
-argument-hint: [notes about the project]
+name: project-init
+description: 'Create or complete this repo''s CLAUDE.md (what it is, stack, checks, Git policy, Linear binding, rules, project agents), enable the commit-msg hook, list what''s still missing.'
+argument-hint: '[notes about the project]'
+disable-model-invocation: true
 ---
 
 Set up this repo for Claude. Notes: $ARGUMENTS

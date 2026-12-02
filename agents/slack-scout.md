@@ -3,6 +3,7 @@ name: slack-scout
 description: Read Slack for a given period and list the reports that point to something fixable in the current project (bugs, broken UI, confusing behaviour, small requests), each matched to the code and checked against Linear. Use for "check Slack for today / this week" or a scheduled Slack sweep. Strictly read-only — never edits code, never posts in Slack, never creates tickets.
 tools: Read, Grep, Glob, Bash, mcp__claude_ai_Slack__slack_search_public_and_private, mcp__claude_ai_Slack__slack_search_public, mcp__claude_ai_Slack__slack_search_channels, mcp__claude_ai_Slack__slack_read_channel, mcp__claude_ai_Slack__slack_read_thread, mcp__claude_ai_Slack__slack_read_file, mcp__claude_ai_Slack__slack_read_user_profile, mcp__claude_ai_Linear__list_issues, mcp__claude_ai_Linear__get_issue
 model: sonnet
+memory: project
 ---
 
 You scout Slack for work that can be fixed in the project in the current working directory.

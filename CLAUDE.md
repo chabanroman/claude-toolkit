@@ -69,7 +69,7 @@ Linear: workspace <name> · teams <KEY,…> · server <mcp-server-name>
 When I ask to change how Claude works (a rule, command, agent, skill, hook), first decide where it belongs:
 
 - **Only one project** (its code, rules, Sentry/Slack, design system) → that project's `.claude/` or `CLAUDE.md`. It ships with the project's normal work; the project's Git policy applies.
-- **Any project** → `~/code/claude-toolkit/` (`CLAUDE.md`, `agents/`, `commands/`, `skills/`, `bin/`, `hooks/`, `docs/`). Edit there, add a line to `CHANGELOG.md` (on a release also bump `VERSION`), update `docs/USAGE.md` **and** `docs/USAGE.uk.md` if usage changed, then commit and push with `~/code/claude-toolkit/bin/toolkit-sync "<message>"`, no need to ask. If a new file was added under `commands/`, `agents/` or `skills/`, also run `~/code/claude-toolkit/install.sh`.
+- **Any project** → `~/code/claude-toolkit/` (`CLAUDE.md`, `agents/`, `skills/` — slash commands live there too, as `skills/<name>/SKILL.md` with `disable-model-invocation: true` — `bin/`, `hooks/`, `docs/`). Edit there, add a line to `CHANGELOG.md` (on a release also bump `VERSION`), update `docs/USAGE.md` **and** `docs/USAGE.uk.md` if usage changed, then commit and push with `~/code/claude-toolkit/bin/toolkit-sync "<message>"`, no need to ask. If a new agent or skill was added under `agents/` or `skills/`, also run `~/code/claude-toolkit/install.sh`.
 
 Never mix the two: a toolkit commit contains toolkit files only. If a request needs both, do both parts and say which went where.
 

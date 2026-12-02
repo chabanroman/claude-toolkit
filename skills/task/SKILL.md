@@ -1,6 +1,8 @@
 ---
-description: Single entry point — classify a request (inline / agent / skill / parallel / sub-tickets), say the decision in 2–3 lines, then do it.
-argument-hint: <what you want done>
+name: task
+description: 'Single entry point — classify a request (inline / agent / skill / parallel / sub-tickets), say the decision in 2–3 lines, then do it.'
+argument-hint: '<what you want done>'
+disable-model-invocation: true
 ---
 
 Request: $ARGUMENTS

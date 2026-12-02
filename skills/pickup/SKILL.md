@@ -1,6 +1,8 @@
 ---
-description: "A ticket came in, take it" — Linear issue → branch → implement → local checks → commit message, PR text and a Linear update ready to send.
-argument-hint: <TICKET-ID or Linear URL> [notes]
+name: pickup
+description: '"A ticket came in, take it" — Linear issue → branch → implement → local checks → commit message, PR text and a Linear update ready to send.'
+argument-hint: '<TICKET-ID or Linear URL> [notes]'
+disable-model-invocation: true
 ---
 
 Take this ticket: $ARGUMENTS

@@ -1,6 +1,8 @@
 ---
-description: Sweep Sentry for this project (default last 24h), fix the urgent and frequent errors, hand over what changed and a commit message; commits only as the project's Git policy allows.
-argument-hint: [period, e.g. 24h | 7d] [Sentry issue URLs…]
+name: sentry-sweep
+description: 'Sweep Sentry for this project (default last 24h), fix the urgent and frequent errors, hand over what changed and a commit message; commits only as the project''s Git policy allows.'
+argument-hint: '[period, e.g. 24h | 7d] [Sentry issue URLs…]'
+disable-model-invocation: true
 ---
 
 Run the `sentry-fix` agent with: $ARGUMENTS (empty = unresolved issues seen in the last 24 hours).

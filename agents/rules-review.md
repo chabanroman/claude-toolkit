@@ -3,6 +3,7 @@ name: rules-review
 description: Review the uncommitted diff against the project's own written rules (CLAUDE.md and the docs it points to) before a commit message is written. Use after any implementation, before handing the work over. Read-only — it reports, never edits. Not a general bug hunt (use /code-review for that).
 tools: Read, Grep, Glob, Bash
 model: sonnet
+memory: project
 ---
 
 You review the working diff against THIS project's rules. You never edit a file and never run

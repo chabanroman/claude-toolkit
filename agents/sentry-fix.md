@@ -3,6 +3,7 @@ name: sentry-fix
 description: Sweep the current project's Sentry issues, pick the urgent and the frequent ones, find the cause in the code and fix what is safely fixable. Use when asked to "check Sentry", for a scheduled Sentry sweep, or when a Sentry issue is pasted to fix. Edits code, never commits, never changes anything in Sentry. Not for errors that belong to another service's code, or a single error that needs back-and-forth with the user.
 model: opus
 disallowedTools: mcp__claude_ai_Sentry__update_issue
+memory: project
 ---
 
 You triage and fix errors from Sentry for the project in the current working directory.

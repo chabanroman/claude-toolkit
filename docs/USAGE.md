@@ -13,6 +13,8 @@
 | `/slack-scan [today\|3d\|this week] [#channel]` | Lists problems reported in Slack that this repo can fix, asks which ones to fix. |
 | `/project-init` | In a new repo: creates or completes its `CLAUDE.md` (what it is, stack, checks, Git policy, Linear binding, rules), enables the commit-msg hook, lists what's missing. Asks before changing an existing section. |
 
+These slash commands are skills (`skills/<name>/SKILL.md`). They run only when you type them; Claude never starts one by itself mid-task.
+
 ## 1a. Per-project settings (in the project's `CLAUDE.md`)
 
 | Line | Options | Default |
@@ -38,6 +40,8 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 | `browser-verify` | Click through the change on localhost in Chrome: render, console, network | no |
 | `sentry-fix` | Behind `/sentry-sweep` | yes, never commits |
 | `slack-scout` | Behind `/slack-scan` | no |
+
+**Agent memory.** `neckbeard`, `rules-review`, `sentry-fix` and `slack-scout` keep notes per project in `.claude/agent-memory/<agent>/` inside the repo (codebase facts, `sentry-fix`'s list of noise to skip), so the next run starts warmer. Commit that folder or add it to `.gitignore`, as the project prefers. `browser-verify` keeps no memory; `sidequest` stops after 30 turns.
 
 **A project agent (or skill, from `skills/`) with the same name wins.** cdp2-frontend has its own, more specific versions of all six (plus `ds-docs` and the `/ticket` and `/commit-msg` commands), so there those run; everywhere else these do.
 
@@ -68,7 +72,7 @@ Just tell Claude what to change, from any project. It decides where the change g
 | one project only (its rules, agents, Sentry/Slack) | that project's `.claude/` | you, with the project's work |
 | every project | `~/code/claude-toolkit/` | **Claude commits and pushes it** (`toolkit-sync`) |
 
-Edits to existing toolkit files work immediately (they are symlinked). A **new** command, agent or skill needs `~/code/claude-toolkit/install.sh` once on each machine. The installed version is in `~/.claude/toolkit-version`.
+Edits to existing toolkit files work immediately (they are symlinked). A **new** skill (slash commands are skills too) or agent needs `~/code/claude-toolkit/install.sh` once on each machine. The installed version is in `~/.claude/toolkit-version`.
 
 ## 5. Another machine
 

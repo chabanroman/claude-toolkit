@@ -10,12 +10,12 @@ Project-specific agents and skills stay in each project's `.claude/` (e.g. `cdp2
 | Path | What it does | Lands in |
 |---|---|---|
 | `CLAUDE.md` | Routing table (inline / agent / parallel / sub-tickets), Git policies, no-AI-mention rule, Linear binding, hand-over | `~/.claude/CLAUDE.md` |
-| `commands/task.md` | `/task <request>`: classify the request, say the decision in 2–3 lines, then do it | `~/.claude/commands/` |
-| `commands/pickup.md` | `/pickup CDP-123`: Linear → branch → implement → local gate → commit msg + PR text + Linear update (sent only on yes) | `~/.claude/commands/` |
+| `skills/task/SKILL.md` | `/task <request>`: classify the request, say the decision in 2–3 lines, then do it | `~/.claude/skills/` |
+| `skills/pickup/SKILL.md` | `/pickup CDP-123`: Linear → branch → implement → local gate → commit msg + PR text + Linear update (sent only on yes) | `~/.claude/skills/` |
 | `agents/` | Generic agents: `neckbeard` (how does X work, cited), `sidequest` (side fix), `rules-review` (diff vs project rules), `browser-verify` (localhost check), `sentry-fix`, `slack-scout`. A project agent with the same name overrides one of these | `~/.claude/agents/` |
-| `commands/sentry-sweep.md`, `commands/slack-scan.md` | `/sentry-sweep [24h]`, `/slack-scan [today]` | `~/.claude/commands/` |
-| `commands/project-init.md` | `/project-init`: create or complete the repo's CLAUDE.md (checks, Git policy, Linear binding, rules), enable the hook | `~/.claude/commands/` |
-| `skills/` | Generic skills, one folder each (`skills/<name>/SKILL.md`). A project skill with the same name overrides one of these | `~/.claude/skills/` |
+| `skills/sentry-sweep/SKILL.md`, `skills/slack-scan/SKILL.md` | `/sentry-sweep [24h]`, `/slack-scan [today]` | `~/.claude/skills/` |
+| `skills/project-init/SKILL.md` | `/project-init`: create or complete the repo's CLAUDE.md (checks, Git policy, Linear binding, rules), enable the hook | `~/.claude/skills/` |
+| `skills/` | Every toolkit slash command is a skill, one folder each (`skills/<name>/SKILL.md`, `disable-model-invocation: true`, so it runs only when you type it). A project skill with the same name overrides one of these | `~/.claude/skills/` |
 | `VERSION` | Installed version, written to `~/.claude/toolkit-version` by `install.sh`. Bumped with `CHANGELOG.md` on every release | `~/.claude/toolkit-version` |
 | `bin/wt` | `wt CDP-123 [slug]`: worktree + deps + Claude with Remote Control, running `/pickup` | `PATH` |
 | `bin/wt-clean` | Remove merged, clean worktrees (`--yes` to really do it) | `PATH` |
@@ -36,7 +36,7 @@ source ~/.zshrc
 ```
 Needs `jq` and `git`. Re-running is safe. Anything it replaces goes to `~/.claude/backup-<date>/` first.
 
-**Update:** `cd ~/code/claude-toolkit && git pull` (re-run `install.sh` only when a new command, agent or skill is added).
+**Update:** `cd ~/code/claude-toolkit && git pull` (re-run `install.sh` only when a new skill or agent is added; it also removes old `~/.claude/commands/` links left from when the slash commands lived in `commands/`).
 
 ## Cloud sessions (phone / claude.ai/code)
 

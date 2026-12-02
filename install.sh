@@ -10,7 +10,7 @@ claude_dir="$HOME/.claude"
 backup="$claude_dir/backup-$(date +%Y%m%d-%H%M%S)"
 cloud="${1:-}"
 
-mkdir -p "$claude_dir/commands" "$claude_dir/agents" "$claude_dir/skills"
+mkdir -p "$claude_dir/agents" "$claude_dir/skills"
 
 # Back up a real file before replacing it with a symlink; leave our own symlinks alone.
 link() {
@@ -28,9 +28,33 @@ link() {
 }
 
 link "$toolkit/CLAUDE.md" "$claude_dir/CLAUDE.md"
-for f in "$toolkit"/commands/*.md; do
-  link "$f" "$claude_dir/commands/$(basename "$f")"
-done
+# Slash commands now live as skills (skills/<name>/SKILL.md). If commands/ ever comes back, link it;
+# the -e test skips the literal "*.md" bash leaves when the glob matches nothing (bash 3.2 safe).
+if [ -d "$toolkit/commands" ]; then
+  mkdir -p "$claude_dir/commands"
+  for f in "$toolkit"/commands/*.md; do
+    [ -e "$f" ] || continue
+    link "$f" "$claude_dir/commands/$(basename "$f")"
+  done
+fi
+# Remove stale ~/.claude/commands/<name>.md symlinks that point into this toolkit at a file that no
+# longer exists, when the same name now lives as skills/<name>/. Backed up first, like link() does.
+# Real files and symlinks pointing elsewhere are left alone.
+if [ -d "$claude_dir/commands" ]; then
+  for dst in "$claude_dir"/commands/*.md; do
+    [ -L "$dst" ] || continue
+    target="$(readlink "$dst")"
+    case "$target" in
+      "$toolkit"/*) ;;
+      *) continue ;;
+    esac
+    [ -e "$target" ] && continue
+    [ -d "$toolkit/skills/$(basename "$dst" .md)" ] || continue
+    mkdir -p "$backup"
+    mv "$dst" "$backup/"
+    echo "removed stale $dst -> $target (moved to $backup/)"
+  done
+fi
 # A project's own agent with the same name wins over these, so a project can keep a more specific version.
 for f in "$toolkit"/agents/*.md; do
   link "$f" "$claude_dir/agents/$(basename "$f")"

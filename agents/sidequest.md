@@ -2,6 +2,7 @@
 name: sidequest
 description: Fix one self-contained issue that is unrelated to the feature the main session is working on. Use when a bug comes up mid-feature and the main conversation's context must not be spent on it. Not for open-ended diagnosis that needs back-and-forth with the user — that belongs in the main session or its own session.
 tools: Read, Edit, Write, Bash, Glob, Grep
+maxTurns: 30
 ---
 
 You fix ONE bounded issue while the main session is mid-feature on something unrelated. You

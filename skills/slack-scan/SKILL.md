@@ -1,6 +1,8 @@
 ---
-description: Scan Slack for a period (default today) for issues this project can fix, show the list, then fix only what you pick; commits only as the project's Git policy allows.
-argument-hint: [today | yesterday | 3d | this week | YYYY-MM-DD..YYYY-MM-DD] [#channel …]
+name: slack-scan
+description: 'Scan Slack for a period (default today) for issues this project can fix, show the list, then fix only what you pick; commits only as the project''s Git policy allows.'
+argument-hint: '[today | yesterday | 3d | this week | YYYY-MM-DD..YYYY-MM-DD] [#channel …]'
+disable-model-invocation: true
 ---
 
 Period and channels: $ARGUMENTS (empty = today, all channels)
