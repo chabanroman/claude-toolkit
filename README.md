@@ -3,7 +3,16 @@
 My personal Claude Code setup: the same routing rules, commands and helpers on every machine and in cloud sessions.
 Project-specific agents and skills stay in each project's `.claude/` (e.g. `cdp2-frontend/.claude/`).
 
-**How to use it:** [English](docs/USAGE.md) · [Українською](docs/USAGE.uk.md)
+**How to use it:** [English](docs/USAGE.md) · [Українською](docs/USAGE.uk.md) · **What's next:** [ROADMAP](docs/ROADMAP.md)
+New here? Start with **First steps** in the guide: install, connect the services, `/project-init` in each repo, then `/pickup` your first ticket.
+
+## How it works
+
+- **Rules first.** `CLAUDE.md` (installed as `~/.claude/CLAUDE.md`) is the global rulebook: routing, Git policies, no AI mention, Linear binding, hand-over. A project's own `CLAUDE.md` sets its policy and wins where they disagree.
+- **Opus leads.** The main session runs on Opus, owns the design, plan and final check, hands bounded work to the agents and checks what comes back.
+- **Workflows are slash commands.** `/task`, `/pickup`, `/sentry-sweep`, `/slack-scan`, `/project-init`, `/release`: skills that run only when you type them. A project agent or skill with the same name overrides the toolkit's.
+- **Safety nets.** Attribution off in `settings.json`, the `commit-msg` hook strips AI trailers; git guard hooks are on the [roadmap](docs/ROADMAP.md).
+- **Same setup everywhere.** Symlinks into `~/.claude/` on the laptop (`git pull` updates), the setup script (`install.sh --cloud`) in cloud sessions and on the phone, claude.ai connectors for Linear, Slack and Sentry.
 
 ## What's inside
 
@@ -15,6 +24,7 @@ Project-specific agents and skills stay in each project's `.claude/` (e.g. `cdp2
 | `agents/` | Generic agents: `neckbeard` (how does X work, cited), `sidequest` (side fix), `rules-review` (diff vs project rules), `browser-verify` (localhost check), `sentry-fix`, `slack-scout`. A project agent with the same name overrides one of these | `~/.claude/agents/` |
 | `skills/sentry-sweep/SKILL.md`, `skills/slack-scan/SKILL.md` | `/sentry-sweep [24h]`, `/slack-scan [today]` | `~/.claude/skills/` |
 | `skills/project-init/SKILL.md` | `/project-init`: create or complete the repo's CLAUDE.md (checks, Git policy, Linear binding, rules), enable the hook | `~/.claude/skills/` |
+| `skills/release/SKILL.md` | `/release [patch\|minor\|major]`: cut a toolkit release (changelog, `VERSION`, local commit + tag); pushes only on yes. Works only in this repo | `~/.claude/skills/` |
 | `skills/` | Every toolkit slash command is a skill, one folder each (`skills/<name>/SKILL.md`, `disable-model-invocation: true`, so it runs only when you type it). A project skill with the same name overrides one of these | `~/.claude/skills/` |
 | `VERSION` | Installed version, written to `~/.claude/toolkit-version` by `install.sh`. Bumped with `CHANGELOG.md` on every release | `~/.claude/toolkit-version` |
 | `bin/wt` | `wt CDP-123 [slug]`: worktree + deps + Claude with Remote Control, running `/pickup` | `PATH` |
@@ -37,6 +47,15 @@ source ~/.zshrc
 Needs `jq` and `git`. Re-running is safe. Anything it replaces goes to `~/.claude/backup-<date>/` first.
 
 **Update:** `cd ~/code/claude-toolkit && git pull` (re-run `install.sh` only when a new skill or agent is added; it also removes old `~/.claude/commands/` links left from when the slash commands lived in `commands/`).
+
+## Versions and releases
+
+Every change adds a bullet under `## Unreleased` in `CHANGELOG.md`. A release (`/release`) moves those bullets under the new version, bumps `VERSION` and tags `v<version>`:
+- **patch**: fixes and wording;
+- **minor**: new skills, agents, hooks or `bin/` helpers;
+- **major**: breaking install or workflow changes (a renamed slash command, a new required step on every machine).
+
+Planned work lives in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Cloud sessions (phone / claude.ai/code)
 
