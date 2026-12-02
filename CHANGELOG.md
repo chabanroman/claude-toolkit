@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `install.sh` installs the curated plugins right away with `claude plugin install --scope user` (adding a missing marketplace first, skipping plugins set to `false` and ones already installed) instead of relying on the next session start, which left `document-skills` uninstalled.
 
 ## Planned
 - Cross-project `orbita-connect` skill (how a product reports `/health`, metrics and deploys to the owner's dashboard), once that SDK exists.

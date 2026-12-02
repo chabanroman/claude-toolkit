@@ -4,7 +4,7 @@ Plugins add skills, agents, hooks, MCP servers and language servers. Every one c
 
 ## Enabled by `install.sh`
 
-`install.sh` merges these into `~/.claude/settings.json` (`enabledPlugins`, plus `extraKnownMarketplaces` for `anthropics/skills`). It only adds missing keys, so a plugin you set to `false` stays off. Claude Code downloads them at the next session start; check with `/plugin`.
+`install.sh` merges these into `~/.claude/settings.json` (`enabledPlugins`, plus `extraKnownMarketplaces` for `anthropics/skills`). It only adds missing keys, so a plugin you set to `false` stays off. With the `claude` CLI available it then installs them right away (`claude plugin install … --scope user`, adding a missing marketplace first), because a marketplace that a session adds from settings doesn't always download its plugins on that start. Without the CLI, Claude Code downloads them at a later start. Check with `/plugin` → Installed, or `claude plugin list`.
 
 | Plugin | Marketplace | Why |
 |---|---|---|

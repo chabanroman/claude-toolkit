@@ -19,7 +19,7 @@ claude-toolkit — мій сетап Claude Code: один набір прави
    git clone git@github.com:chabanroman/claude-toolkit.git ~/code/claude-toolkit
    ~/code/claude-toolkit/install.sh && source ~/.zshrc
    ```
-   Повторний запуск безпечний. Усе, що скрипт замінює, спершу потрапляє в `~/.claude/backup-<дата>/`. Ще він вмикає чотири відібрані плагіни (вони завантажаться під час наступного запуску Claude; перевір через `/plugin`) і ставить мовний сервер TypeScript: [PLUGINS.md](PLUGINS.md).
+   Повторний запуск безпечний. Усе, що скрипт замінює, спершу потрапляє в `~/.claude/backup-<дата>/`. Ще він вмикає чотири відібрані плагіни (одразу встановлює їх, якщо є `claude` CLI; перевір через `claude plugin list` або `/plugin` → Installed) і ставить мовний сервер TypeScript: [PLUGINS.md](PLUGINS.md).
 2. **Один раз підключи сервіси:**
    - Linear і Slack: claude.ai → Settings → Connectors.
    - Sentry: у Claude `/mcp` → «claude.ai Sentry» → Authenticate.

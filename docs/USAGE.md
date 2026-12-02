@@ -19,7 +19,7 @@ claude-toolkit is my Claude Code setup: one set of rules, slash commands, agents
    git clone git@github.com:chabanroman/claude-toolkit.git ~/code/claude-toolkit
    ~/code/claude-toolkit/install.sh && source ~/.zshrc
    ```
-   Safe to re-run. Anything it replaces goes to `~/.claude/backup-<date>/` first. It also enables four curated plugins (they download at the next Claude start; check with `/plugin`) and installs the TypeScript language server: [PLUGINS.md](PLUGINS.md).
+   Safe to re-run. Anything it replaces goes to `~/.claude/backup-<date>/` first. It also enables four curated plugins (installed right away when the `claude` CLI is there; check with `claude plugin list` or `/plugin` → Installed) and installs the TypeScript language server: [PLUGINS.md](PLUGINS.md).
 2. **Connect the services once:**
    - Linear and Slack: claude.ai → Settings → Connectors.
    - Sentry: in Claude, `/mcp` → "claude.ai Sentry" → Authenticate.

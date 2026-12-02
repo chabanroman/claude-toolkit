@@ -93,22 +93,45 @@ if [ "$(jq -r '.model // ""' "$settings")" != "opus" ]; then
 fi
 
 # Curated plugins (docs/PLUGINS.md). Adds only missing keys: a plugin you turned off (false) stays off.
-# claude-plugins-official registers itself on the first interactive session; anthropics/skills is declared here.
-# Plugins set to true in user settings are downloaded at the next session start.
+toolkit_plugins="frontend-design@claude-plugins-official typescript-lsp@claude-plugins-official security-guidance@claude-plugins-official document-skills@anthropic-agent-skills"
 plugins_jq='
   .extraKnownMarketplaces = ({"anthropic-agent-skills": {"source": {"source": "github", "repo": "anthropics/skills"}}}
                              + (.extraKnownMarketplaces // {}))
-  | .enabledPlugins = ({"frontend-design@claude-plugins-official": true,
-                        "typescript-lsp@claude-plugins-official": true,
-                        "security-guidance@claude-plugins-official": true,
-                        "document-skills@anthropic-agent-skills": true}
-                       + (.enabledPlugins // {}))'
-if [ "$(jq -cS "$plugins_jq" "$settings")" != "$(jq -cS . "$settings")" ]; then
+  | .enabledPlugins = (($p | split(" ") | map({key: ., value: true}) | from_entries) + (.enabledPlugins // {}))'
+if [ "$(jq -cS --arg p "$toolkit_plugins" "$plugins_jq" "$settings")" != "$(jq -cS . "$settings")" ]; then
   mkdir -p "$backup"
   cp "$settings" "$backup/settings.json"
   tmp="$(mktemp)"
-  jq "$plugins_jq" "$settings" > "$tmp" && mv "$tmp" "$settings"
-  echo "added toolkit plugins to $settings (downloaded at the next Claude Code start)"
+  jq --arg p "$toolkit_plugins" "$plugins_jq" "$settings" > "$tmp" && mv "$tmp" "$settings"
+  echo "added toolkit plugins to $settings"
+fi
+
+# Install them now instead of waiting for a session start: a marketplace that a session adds from settings
+# doesn't always download its plugins on that same start. Skips plugins set to false and ones already installed.
+# Needs the claude CLI; without it, Claude Code downloads them at a later start.
+if command -v claude >/dev/null; then
+  markets="$(claude plugin marketplace list --json 2>/dev/null | jq -r '.[].name' 2>/dev/null || true)"
+  installed="$(claude plugin list --json 2>/dev/null | jq -r '.[].id' 2>/dev/null || true)"
+  for p in $toolkit_plugins; do
+    [ "$(jq -r --arg p "$p" '.enabledPlugins[$p]' "$settings")" = "true" ] || continue
+    printf '%s\n' "$installed" | grep -qxF "$p" && continue
+    m="${p#*@}"
+    if ! printf '%s\n' "$markets" | grep -qxF "$m"; then
+      case "$m" in
+        claude-plugins-official) repo="anthropics/claude-plugins-official" ;;
+        anthropic-agent-skills) repo="anthropics/skills" ;;
+        *) repo="" ;;
+      esac
+      if [ -n "$repo" ] && claude plugin marketplace add "$repo" >/dev/null 2>&1; then
+        markets="$(printf '%s\n%s' "$markets" "$m")"
+      fi
+    fi
+    if claude plugin install "$p" --scope user >/dev/null 2>&1; then
+      echo "installed plugin $p"
+    else
+      echo "could not install plugin $p; it should download at the next Claude Code start, or run: claude plugin install $p"
+    fi
+  done
 fi
 
 # Context7: current docs for the library versions a project actually uses. No auth needed, no key written.
