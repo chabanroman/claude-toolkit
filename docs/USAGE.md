@@ -19,7 +19,7 @@ claude-toolkit is my Claude Code setup: one set of rules, slash commands, agents
    git clone git@github.com:chabanroman/claude-toolkit.git ~/code/claude-toolkit
    ~/code/claude-toolkit/install.sh && source ~/.zshrc
    ```
-   Safe to re-run. Anything it replaces goes to `~/.claude/backup-<date>/` first.
+   Safe to re-run. Anything it replaces goes to `~/.claude/backup-<date>/` first. It also enables four curated plugins (they download at the next Claude start; check with `/plugin`) and installs the TypeScript language server: [PLUGINS.md](PLUGINS.md).
 2. **Connect the services once:**
    - Linear and Slack: claude.ai → Settings → Connectors.
    - Sentry: in Claude, `/mcp` → "claude.ai Sentry" → Authenticate.
@@ -118,4 +118,4 @@ Just tell Claude what to change, from any project. It decides where the change g
 Edits to existing toolkit files work immediately (they are symlinked). A **new** skill (slash commands are skills too) or agent needs `~/code/claude-toolkit/install.sh` once on each machine. The installed version is in `~/.claude/toolkit-version`.
 Update a machine with `git -C ~/code/claude-toolkit pull`. Planned work: [ROADMAP](ROADMAP.md).
 
-See also: [README](../README.md) · [ROADMAP](ROADMAP.md) · [MCP.md](../MCP.md) · [MOBILE.md](../MOBILE.md) · [CHANGELOG](../CHANGELOG.md)
+See also: [README](../README.md) · [PLUGINS](PLUGINS.md) · [ROADMAP](ROADMAP.md) · [MCP.md](../MCP.md) · [MOBILE.md](../MOBILE.md) · [CHANGELOG](../CHANGELOG.md)

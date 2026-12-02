@@ -19,7 +19,7 @@ claude-toolkit — мій сетап Claude Code: один набір прави
    git clone git@github.com:chabanroman/claude-toolkit.git ~/code/claude-toolkit
    ~/code/claude-toolkit/install.sh && source ~/.zshrc
    ```
-   Повторний запуск безпечний. Усе, що скрипт замінює, спершу потрапляє в `~/.claude/backup-<дата>/`.
+   Повторний запуск безпечний. Усе, що скрипт замінює, спершу потрапляє в `~/.claude/backup-<дата>/`. Ще він вмикає чотири відібрані плагіни (вони завантажаться під час наступного запуску Claude; перевір через `/plugin`) і ставить мовний сервер TypeScript: [PLUGINS.md](PLUGINS.md).
 2. **Один раз підключи сервіси:**
    - Linear і Slack: claude.ai → Settings → Connectors.
    - Sentry: у Claude `/mcp` → «claude.ai Sentry» → Authenticate.
@@ -118,4 +118,4 @@ Claude обирає їх сам (правила роутингу); можна й
 Зміни в наявних файлах тулкіта діють одразу (це симлінки). **Новий** скіл (слеш-команди — теж скіли) чи агент — один раз `~/code/claude-toolkit/install.sh` на кожній машині. Встановлена версія — у `~/.claude/toolkit-version`.
 Оновити машину: `git -C ~/code/claude-toolkit pull`. Заплановане: [ROADMAP](ROADMAP.md).
 
-Див. також: [README](../README.md) · [ROADMAP](ROADMAP.md) · [MCP.md](../MCP.md) · [MOBILE.md](../MOBILE.md) · [CHANGELOG](../CHANGELOG.md)
+Див. також: [README](../README.md) · [PLUGINS](PLUGINS.md) · [ROADMAP](ROADMAP.md) · [MCP.md](../MCP.md) · [MOBILE.md](../MOBILE.md) · [CHANGELOG](../CHANGELOG.md)

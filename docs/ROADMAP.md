@@ -65,7 +65,17 @@ Items marked **per project** are done in that product's repo, not here.
 - In a new cloud session, `/mcp` shows `context7`.
 - If it doesn't, the setup-script log tells why ("claude CLI not found…"), and README / MCP.md name the project's `.mcp.json` (via `/project-init`) as the way to get it.
 
-## 6. Per-project follow-ups (not in this repo)
+## 6. Playwright plugin for cloud e2e
+
+**Why:** in a cloud session there is no Chrome for `browser-verify`, so UI changes there go unchecked. A Playwright plugin could run end-to-end checks on the VM.
+**Status:** planned, **only if the cloud environment can run `npx`** (and a headless browser)
+
+**Acceptance:**
+- First check that a cloud session can run `npx playwright` (in the setup script or a session).
+- If it can: add it for cloud sessions on the claude.ai account (claude.ai/customize/plugins) or in a project's `.mcp.json`; not in local `enabledPlugins`, where Chrome already covers it. Update [PLUGINS.md](PLUGINS.md) and the Playwright row in `MCP.md`.
+- If it can't: record that in PLUGINS.md under "Deliberately skipped" and drop this item.
+
+## 7. Per-project follow-ups (not in this repo)
 
 **Why:** these files belong to each product, so the toolkit only documents them.
 **Status:** planned, one session per repo, after the matching item above ships

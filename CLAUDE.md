@@ -19,6 +19,7 @@ Installed by `claude-toolkit` as `~/.claude/CLAUDE.md`. A project's own CLAUDE.m
 | Bigger than one PR, or a separate scope that should be reviewed on its own | Propose Linear sub-tickets (title, description, acceptance criteria). Create them only after I say yes. |
 
 Prefer a project command when one exists for the job (`/ticket`, `/commit-msg`, …) over re-deriving its steps.
+Project rules beat plugin skills: where a project's `CLAUDE.md` or design system says otherwise (e.g. only tokens from `packages/ui`), follow it over `frontend-design` or any other plugin.
 
 ## Models: Opus leads
 

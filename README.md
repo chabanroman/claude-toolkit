@@ -3,7 +3,7 @@
 My personal Claude Code setup: the same routing rules, commands and helpers on every machine and in cloud sessions.
 Project-specific agents and skills stay in each project's `.claude/` (e.g. `cdp2-frontend/.claude/`).
 
-**How to use it:** [English](docs/USAGE.md) · [Українською](docs/USAGE.uk.md) · **What's next:** [ROADMAP](docs/ROADMAP.md)
+**How to use it:** [English](docs/USAGE.md) · [Українською](docs/USAGE.uk.md) · **Plugins:** [PLUGINS](docs/PLUGINS.md) · **What's next:** [ROADMAP](docs/ROADMAP.md)
 New here? Start with **First steps** in the guide: install, connect the services, `/project-init` in each repo, then `/pickup` your first ticket.
 
 ## How it works
@@ -33,7 +33,7 @@ New here? Start with **First steps** in the guide: install, connect the services
 | `bin/claude-hook-enable` | Enable the commit-msg hook in the current repo | `PATH` |
 | `hooks/commit-msg` | Safety net: strips `Co-Authored-By: Claude`, `Claude-Session:`, "Generated with Claude Code", 🤖 lines | per repo |
 | `shell/aliases.sh` | `crc` = `claude --remote-control`, `crcb` = the same, named after the folder and branch | `~/.zshrc` |
-| `install.sh` | Symlinks all of the above, sets `attribution` off, adds Context7 MCP | – |
+| `install.sh` | Symlinks all of the above, sets `attribution` off, enables the curated plugins ([PLUGINS](docs/PLUGINS.md)), adds Context7 MCP, installs `typescript-language-server` on the laptop | – |
 
 Why a setup script and not a plugin: a cloud session (claude.ai/code, the phone) doesn't see your laptop's `~/.claude/`. That includes plugins enabled only in local `~/.claude/settings.json` and user-scope MCP servers. It runs the environment's setup script, which clones this public repo and runs `install.sh --cloud` on the VM (no secrets in the repo), and it loads plugins added to the claude.ai account (claude.ai/customize/plugins). The setup script is the supported path here. This toolkit isn't packaged as a plugin yet; that may come later. Symlinks also mean `git pull` is the whole update on the laptop.
 

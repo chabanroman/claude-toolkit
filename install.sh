@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # claude-toolkit installer. Safe to re-run; updates are `git pull` (files are symlinked, not copied).
 #
-#   ./install.sh            macOS / Linux: symlink into ~/.claude, merge settings, add shell aliases, add Context7 MCP
-#   ./install.sh --cloud    cloud session setup script: same files, Context7 MCP on the VM, no shell rc or aliases
+#   ./install.sh            macOS / Linux: symlink into ~/.claude, merge settings and plugins, add shell aliases,
+#                           add Context7 MCP, install typescript-language-server if missing
+#   ./install.sh --cloud    cloud session setup script: same files and settings, Context7 MCP on the VM;
+#                           no shell rc, aliases or language server
 #                           (Linear, Slack, Sentry come from the claude.ai connectors)
 set -euo pipefail
 
@@ -90,6 +92,25 @@ if [ "$(jq -r '.model // ""' "$settings")" != "opus" ]; then
   echo "set model to opus in $settings"
 fi
 
+# Curated plugins (docs/PLUGINS.md). Adds only missing keys: a plugin you turned off (false) stays off.
+# claude-plugins-official registers itself on the first interactive session; anthropics/skills is declared here.
+# Plugins set to true in user settings are downloaded at the next session start.
+plugins_jq='
+  .extraKnownMarketplaces = ({"anthropic-agent-skills": {"source": {"source": "github", "repo": "anthropics/skills"}}}
+                             + (.extraKnownMarketplaces // {}))
+  | .enabledPlugins = ({"frontend-design@claude-plugins-official": true,
+                        "typescript-lsp@claude-plugins-official": true,
+                        "security-guidance@claude-plugins-official": true,
+                        "document-skills@anthropic-agent-skills": true}
+                       + (.enabledPlugins // {}))'
+if [ "$(jq -cS "$plugins_jq" "$settings")" != "$(jq -cS . "$settings")" ]; then
+  mkdir -p "$backup"
+  cp "$settings" "$backup/settings.json"
+  tmp="$(mktemp)"
+  jq "$plugins_jq" "$settings" > "$tmp" && mv "$tmp" "$settings"
+  echo "added toolkit plugins to $settings (downloaded at the next Claude Code start)"
+fi
+
 # Context7: current docs for the library versions a project actually uses. No auth needed, no key written.
 # Runs in --cloud too: user scope on the cloud VM is that VM's own ~/.claude.json, read when Claude Code starts
 # after the setup script. A project's committed .mcp.json (/project-init) covers cloud sessions without it.
@@ -112,6 +133,15 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
     echo "added aliases to $rc"
   fi
 done
+
+# typescript-lsp needs the language server binary. Laptop only: cloud sessions don't start plugin language servers.
+if ! command -v typescript-language-server >/dev/null || ! command -v tsc >/dev/null; then
+  if command -v npm >/dev/null; then
+    npm install -g typescript-language-server typescript
+  else
+    echo "npm not found, skipped typescript-language-server (needed by typescript-lsp)"
+  fi
+fi
 
 echo
 echo "Done. Open a new terminal (or: source ~/.zshrc). Remaining manual steps: MCP.md"
