@@ -25,7 +25,7 @@ Project-specific agents and skills stay in each project's `.claude/` (e.g. `cdp2
 | `shell/aliases.sh` | `crc` = `claude --remote-control`, `crcb` = the same, named after the folder and branch | `~/.zshrc` |
 | `install.sh` | Symlinks all of the above, sets `attribution` off, adds Context7 MCP | – |
 
-Why not a plugin: plugins don't load in cloud sessions (claude.ai/code, the phone), while `~/.claude/` files written by a setup script do. Symlinks also mean `git pull` is the whole update.
+Why a setup script and not a plugin: a cloud session (claude.ai/code, the phone) doesn't see your laptop's `~/.claude/`. That includes plugins enabled only in local `~/.claude/settings.json` and user-scope MCP servers. It runs the environment's setup script, which clones this public repo and runs `install.sh --cloud` on the VM (no secrets in the repo), and it loads plugins added to the claude.ai account (claude.ai/customize/plugins). The setup script is the supported path here. This toolkit isn't packaged as a plugin yet; that may come later. Symlinks also mean `git pull` is the whole update on the laptop.
 
 ## Install on a new machine (macOS / Linux)
 
@@ -45,6 +45,7 @@ claude.ai → Code → environment settings → **Setup script**:
 git clone --depth 1 https://github.com/chabanroman/claude-toolkit.git ~/code/claude-toolkit && ~/code/claude-toolkit/install.sh --cloud
 ```
 For that the repo must be cloneable without auth (it holds no secrets, so it can be public). A private repo needs a token in the environment, which I'd rather avoid.
+`--cloud` links the same files, adds Context7 on the VM, and skips the shell aliases. For a repo opened without this setup script, `/project-init` can put Context7 in the repo's committed `.mcp.json`; a single-repo cloud session loads that from the clone.
 The project's `.claude/` (agents, skills, project commands, hooks) comes with the repo clone by itself.
 
 ## Per repo

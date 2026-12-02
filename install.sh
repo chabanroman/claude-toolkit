@@ -2,7 +2,8 @@
 # claude-toolkit installer. Safe to re-run; updates are `git pull` (files are symlinked, not copied).
 #
 #   ./install.sh            macOS / Linux: symlink into ~/.claude, merge settings, add shell aliases, add Context7 MCP
-#   ./install.sh --cloud    cloud session setup script: same files, no shell rc, no MCP (connectors come from claude.ai)
+#   ./install.sh --cloud    cloud session setup script: same files, Context7 MCP on the VM, no shell rc or aliases
+#                           (Linear, Slack, Sentry come from the claude.ai connectors)
 set -euo pipefail
 
 toolkit="$(cd "$(dirname "$0")" && pwd)"
@@ -89,6 +90,15 @@ if [ "$(jq -r '.model // ""' "$settings")" != "opus" ]; then
   echo "set model to opus in $settings"
 fi
 
+# Context7: current docs for the library versions a project actually uses. No auth needed, no key written.
+# Runs in --cloud too: user scope on the cloud VM is that VM's own ~/.claude.json, read when Claude Code starts
+# after the setup script. A project's committed .mcp.json (/project-init) covers cloud sessions without it.
+if ! command -v claude >/dev/null; then
+  echo "claude CLI not found, skipped Context7 MCP"
+elif ! claude mcp get context7 >/dev/null 2>&1; then
+  claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
+fi
+
 if [ "$cloud" = "--cloud" ]; then
   echo "cloud install done"
   exit 0
@@ -102,11 +112,6 @@ for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
     echo "added aliases to $rc"
   fi
 done
-
-# Context7: current docs for the library versions a project actually uses. No auth needed.
-if command -v claude >/dev/null && ! claude mcp get context7 >/dev/null 2>&1; then
-  claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
-fi
 
 echo
 echo "Done. Open a new terminal (or: source ~/.zshrc). Remaining manual steps: MCP.md"

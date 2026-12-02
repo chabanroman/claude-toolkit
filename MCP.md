@@ -9,7 +9,7 @@ Every server costs context, so only the ones used in most sessions are global. T
 | Slack | claude.ai connector | OAuth on claude.ai | ✅ connected |
 | Sentry | claude.ai connector | OAuth: run `/mcp` → "claude.ai Sentry" → Authenticate | ⏳ **needs login**, which `/sentry-sweep` needs |
 | Figma | project `.mcp.json` (cdp2-frontend) | OAuth on first use | ✅ connected |
-| Context7 — https://github.com/upstash/context7 | user (global), `install.sh` | none (an API key only raises the rate limit) | ✅ after `install.sh` |
+| Context7 — https://github.com/upstash/context7 | user (global): `install.sh` on the laptop, `install.sh --cloud` on the cloud VM. Per project: `/project-init` can add it to the committed `.mcp.json`, so a cloud session loads it from the clone even without the setup script | none (an API key only raises the rate limit; never commit one) | ✅ after `install.sh` |
 | GitHub | `gh` CLI, not MCP | `brew install gh && gh auth login` | ⏳ optional: only needed if Claude should open PRs (`/pickup` hands over the PR text otherwise) |
 | Browser | Claude in Chrome (`browser-verify` agent) | Chrome extension | ✅ local only |
 | Playwright — https://github.com/microsoft/playwright-mcp | not installed | – | skip for now: Chrome covers local. Add it to a project's `.mcp.json` only if cloud sessions must check UI |

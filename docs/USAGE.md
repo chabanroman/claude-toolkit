@@ -11,7 +11,7 @@
 | *anything, in plain words* | The routing rules in `~/.claude/CLAUDE.md` still apply: ticket id → Linear first, Sentry link → Sentry first, wide search → Explore agent, independent parts → parallel agents. |
 | `/sentry-sweep [24h\|7d]` | Finds this project in Sentry, fixes the urgent and frequent errors, returns what changed + commit message. Needs Sentry logged in (`/mcp`). |
 | `/slack-scan [today\|3d\|this week] [#channel]` | Lists problems reported in Slack that this repo can fix, asks which ones to fix. |
-| `/project-init` | In a new repo: creates or completes its `CLAUDE.md` (what it is, stack, checks, Git policy, Linear binding, rules), enables the commit-msg hook, lists what's missing. Asks before changing an existing section. |
+| `/project-init` | In a new repo: creates or completes its `CLAUDE.md` (what it is, stack, checks, Git policy, Linear binding, rules), enables the commit-msg hook, lists what's missing. Asks before changing an existing section. Offers to add Context7 to the repo's `.mcp.json` (no key), so cloud sessions have it. |
 
 These slash commands are skills (`skills/<name>/SKILL.md`). They run only when you type them; Claude never starts one by itself mid-task.
 
@@ -59,7 +59,7 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 ## 3. From the phone
 
 - **Laptop on:** `crc` (or `wt CDP-123`) on the laptop → Claude app → **Code** → open the session. Keep the laptop awake.
-- **Laptop off:** Claude app → **Code** → New session → choose the repo. The toolkit arrives through the setup script (README).
+- **Laptop off:** Claude app → **Code** → New session → choose the repo. The toolkit arrives through the setup script (README), with Context7. Your laptop's MCP servers and locally enabled plugins don't come along; claude.ai connectors and a repo's committed `.mcp.json` do.
 
 Details: [MOBILE.md](../MOBILE.md).
 
