@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+
+## Planned
+- Cross-project `orbita-connect` skill (how a product reports `/health`, metrics and deploys to the owner's dashboard), once that SDK exists.
+
+## 0.8.0 — 2026-12-03
 - Curated plugins: `install.sh` enables `frontend-design`, `typescript-lsp`, `security-guidance` (claude-plugins-official) and `document-skills` (anthropics/skills) in `~/.claude/settings.json`, adding only missing keys, and installs `typescript-language-server` + `typescript` on the laptop if missing (not in `--cloud`). `docs/PLUGINS.md` explains what is enabled, what was skipped and why, cloud sessions and how to vet a new plugin. `CLAUDE.md`: project rules beat plugin skills. ROADMAP: Playwright for cloud e2e.
 - New `/release [patch|minor|major]` skill (toolkit repo only): moves the Unreleased bullets under the next version, bumps `VERSION`, commits `release: v<version>` and tags it locally; pushes and creates the GitHub release only on yes. README documents the versioning rules. The usage guide (English and Ukrainian) now opens with how the setup works, first steps and a "where to use what" table; README gets a short "How it works". `docs/ROADMAP.md` lists the planned work: git guard hooks and permissions, `/pickup` + `/ship`, `wt` with `.worktreeinclude`, MCP-skill isolation, a cloud Context7 check and per-project follow-ups.
 - `neckbeard`, `rules-review`, `slack-scout`: their read-only rule now names one exception, their own `.claude/agent-memory/<agent>/` folder, so `memory: project` actually gets written.
@@ -9,9 +14,6 @@
 - Agents: `neckbeard`, `rules-review`, `sentry-fix`, `slack-scout` get `memory: project` (notes in the repo's `.claude/agent-memory/<agent>/`); `sidequest` gets `maxTurns: 30`.
 - Clean up finished work so worktrees and branches don't eat the disk: `wt-clean` now covers every worktree (not only `../<repo>-wt/`), local branches without a worktree, squash-merged branches (PR merged per `gh`, remote gone) and the merged branch on origin; works on macOS bash 3.2. Claude runs `wt-clean --yes` at the start of `/pickup` and after a PR is merged; unmerged or dirty work is never deleted without asking.
 - `logo.svg` at the root: the toolkit's logo, shown in the owner's dashboard.
-
-## Planned
-- Cross-project `orbita-connect` skill (how a product reports `/health`, metrics and deploys to the owner's dashboard), once that SDK exists.
 
 ## 0.7.0 — 2026-11-16
 - Opus leads: the main session runs on Opus (`install.sh` sets `"model": "opus"`, today Opus 5.5). Opus owns design, plan and final review, decides per part whether to do it itself or delegate (Sonnet bounded work, Haiku bulk lookups, Opus subagent for judgment, Fable only with the owner's yes), writes complete briefs and checks every delegated result before using it; the hand-over names what went to which model.
