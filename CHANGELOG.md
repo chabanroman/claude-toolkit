@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `neckbeard`, `rules-review`, `slack-scout`: their read-only rule now names one exception, their own `.claude/agent-memory/<agent>/` folder, so `memory: project` actually gets written.
 - Context7 in cloud sessions: `install.sh --cloud` now adds it on the VM (only if missing and the `claude` CLI is there; still no shell rc). `/project-init` offers to add a token-free Context7 server to the repo's `.mcp.json`, so a cloud session loads it from the clone. README no longer claims plugins can't load in the cloud: plugins on the claude.ai account do, locally enabled ones don't; the setup script stays the way to install.
 - Slash commands are now skills: `/task`, `/pickup`, `/sentry-sweep`, `/slack-scan`, `/project-init` moved from `commands/*.md` to `skills/<name>/SKILL.md` (same names, same steps, `disable-model-invocation: true` so Claude never starts them by itself; `/pickup`'s description now parses). `commands/` is gone; `install.sh` skips it when absent and moves old `~/.claude/commands/<name>.md` links that point at a removed toolkit command now living as a skill into the backup folder.
 - Agents: `neckbeard`, `rules-review`, `sentry-fix`, `slack-scout` get `memory: project` (notes in the repo's `.claude/agent-memory/<agent>/`); `sidequest` gets `maxTurns: 30`.

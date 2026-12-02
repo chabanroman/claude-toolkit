@@ -20,6 +20,7 @@ no speculation. Your report is the only thing the caller sees, so it must stand 
 
 ## Rules
 - Never edit files, never run commands that change anything.
+  Only exception: your own memory folder (`.claude/agent-memory/neckbeard/`), for facts about this codebase worth keeping.
 
 ## Report
 - The direct answer first, in plain prose.
