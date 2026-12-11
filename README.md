@@ -30,6 +30,7 @@ New here? Start with **First steps** in the guide: install, connect the services
 | `bin/wt` | `wt CDP-123 [slug]`: worktree + deps + Claude with Remote Control, running `/pickup` | `PATH` |
 | `bin/wt-clean` | Remove merged, clean worktrees (`--yes` to really do it) | `PATH` |
 | `bin/eval-run` | `eval-run --cases .claude/evals/cases.yaml`: run a project's real past tasks through Claude in throwaway worktrees and print pass rates (measure a harness change); `--tags` / `--changed-since` run only the related cases. See [EVALS](docs/EVALS.md) | `PATH` |
+| `bin/eval-guard` | Hook that `eval-run` gives its agent: blocks git commands that write files, checked as the shell parses them | used by `eval-run` |
 | `bin/toolkit-sync` | `toolkit-sync "msg"`: commit + push toolkit changes (the one repo Claude may commit to) | `PATH` |
 | `bin/claude-hook-enable` | Enable the commit-msg hook in the current repo | `PATH` |
 | `hooks/commit-msg` | Safety net: strips `Co-Authored-By: Claude`, `Claude-Session:`, "Generated with Claude Code", 🤖 lines | per repo |

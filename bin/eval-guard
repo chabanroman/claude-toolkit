@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""eval-guard: PreToolUse hook that eval-run gives its agent (never edited by the agent: it lives in the toolkit).
+
+Permission rules match the raw text of a command, so quoting or escaping can slip an option past them
+(`git diff "--output=/x"`, `git diff --o\\utput=/x`). This reads the command the way the shell will and blocks a git
+call that writes a file through `--output` (or any abbreviation), or that it cannot check: shell expansion
+($VAR, $(...), backticks) or text it cannot parse. Exit 2 blocks the call and tells the agent why.
+"""
+import json, re, shlex, sys
+
+try:
+    cmd = (json.load(sys.stdin).get("tool_input") or {}).get("command") or ""
+except ValueError:
+    sys.exit(0)
+if not re.search(r"git", cmd, re.I):
+    sys.exit(0)
+
+
+def block(why):
+    print("Blocked by eval-guard: %s. Run git without it (plain git status / diff / log / show)." % why, file=sys.stderr)
+    sys.exit(2)
+
+
+if re.search(r"[$`]", cmd):
+    block("shell expansion in a git command can't be checked")
+try:
+    lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    words = list(lexer)
+except ValueError:
+    block("the command could not be parsed")
+if any(re.match(r"--ou", w, re.I) for w in words):
+    block("git's --output writes files anywhere")
+sys.exit(0)

@@ -30,7 +30,12 @@ BASE_TOOLS = ["Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash
 # `--output=<file>` makes git diff / log / show write anywhere; git also takes any unambiguous abbreviation of it.
 DENIED_TOOLS = ["Bash(git * --ou*)"]
 AGENT_FLAGS = ("claude -p --permission-mode acceptEdits --no-session-persistence --output-format json "
-               "--disallowedTools %s --allowedTools " % shlex.quote(",".join(DENIED_TOOLS)))
+               "--disallowedTools %s " % shlex.quote(",".join(DENIED_TOOLS)))
+# The deny rule matches raw text, which quoting can slip past; eval-guard (next to this file, out of the agent's reach)
+# checks the parsed command as a PreToolUse hook. Project hooks still run too.
+GUARD = os.path.join(os.path.dirname(os.path.realpath(__file__)), "eval-guard")
+GUARD_SETTINGS = json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+    {"type": "command", "command": shlex.quote(GUARD), "timeout": 10}]}]}})
 # The judge only reads text from stdin: no tools, no settings, hooks, CLAUDE.md or MCP servers, in an empty folder.
 DEFAULT_JUDGE = ("claude -p --restricted --safe-mode --strict-mcp-config --tools '' --permission-mode dontAsk "
                  "--no-session-persistence")
@@ -57,7 +62,7 @@ def expand(text, env):
 
 def agent_command(suite, env):
     tools = BASE_TOOLS + [expand(str(t), env) for t in suite.get("allowed_tools") or []]
-    return AGENT_FLAGS + shlex.quote(",".join(tools))
+    return AGENT_FLAGS + "--settings %s --allowedTools %s" % (shlex.quote(GUARD_SETTINGS), shlex.quote(",".join(tools)))
 
 
 def parse_agent(out):
