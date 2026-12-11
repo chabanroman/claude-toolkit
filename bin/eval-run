@@ -27,7 +27,10 @@ import argparse, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile
 # This is an allow-list, not a sandbox: `yarn build` still runs code the agent may have edited.
 BASE_TOOLS = ["Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)",
               "Bash(ls *)", "Bash(cat *)", "Bash(grep *)"]
-AGENT_FLAGS = "claude -p --permission-mode acceptEdits --no-session-persistence --output-format json --allowedTools "
+# `--output=<file>` makes git diff / log / show write anywhere; git also takes any unambiguous abbreviation of it.
+DENIED_TOOLS = ["Bash(git * --ou*)"]
+AGENT_FLAGS = ("claude -p --permission-mode acceptEdits --no-session-persistence --output-format json "
+               "--disallowedTools %s --allowedTools " % shlex.quote(",".join(DENIED_TOOLS)))
 # The judge only reads text from stdin: no tools, no settings, hooks, CLAUDE.md or MCP servers, in an empty folder.
 DEFAULT_JUDGE = ("claude -p --restricted --safe-mode --strict-mcp-config --tools '' --permission-mode dontAsk "
                  "--no-session-persistence")
