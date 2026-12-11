@@ -10,9 +10,9 @@ For every case, `runs` times:
 
 1. `git worktree add --detach` at the case's `base` commit (the parent of the commit that really fixed it), in `../<repo>-eval/`.
 2. Runs the suite's `setup` commands there (link `node_modules`, copy `.env`, copy the *current* `.claude/` harness over the old tree).
-3. Runs the agent: `claude -p --permission-mode acceptEdits --no-session-persistence --allowedTools '<yarn, git read, ...>'`, prompt on stdin. Nothing is committed or pushed. `-p` denies every tool call that needs approval, so the Bash commands the agent needs for verification are allow-listed (override with `--agent-cmd` / `EVAL_AGENT_CMD`); the project's own deny rules and hooks still apply.
+3. Runs the agent: `claude -p --permission-mode acceptEdits --no-session-persistence --output-format json --allowedTools '<list>'`, prompt on stdin. `-p` denies every tool call that needs approval. The default list only reads (`git status/diff/log/show`, `ls`, `cat`, `grep`); a suite adds the exact commands it needs in `allowed_tools`. The project's own permission rules and hooks apply too. `--agent-cmd` / `EVAL_AGENT_CMD` replaces the whole command, the list included.
 4. `git add -A` (outside `node_modules`), counts changed files outside `.claude/`, and runs each check with `BASE` set. A check passes when its exit code is 0.
-5. Optional judge: `claude -p --permission-mode dontAsk` gets the task, the rubric, the real fix as a reference and the agent's diff, and answers one JSON line `{"pass","score","reason"}`.
+5. Optional judge: a separate `claude -p` with no tools, settings, hooks, `CLAUDE.md` or MCP servers, started in an empty temporary folder so nothing the agent wrote can configure it. It gets the task, the rubric, the real fix as a reference and the agent's diff, and answers one JSON line `{"pass","score","reason"}`.
 6. Removes the worktree (`--keep` keeps it).
 
 A run passes when every check passes, the file count is within `files_changed_max` and the judge says pass. The table shows pass rates per case, results go to `eval-results/<timestamp>.json` (add it to `.gitignore`).
@@ -34,6 +34,9 @@ suite:
   timeout_s: 1800        # per agent run
   check_timeout_s: 900   # per check
   env: {KEY: value}      # exported to the agent and the checks; $VARS are expanded
+  env_pass: [NAME]       # optional: more variables to pass through from your shell
+  allowed_tools:         # optional: permission rules added to the agent's read-only default; $VARS are expanded
+    - Bash(yarn build)
   setup: [shell, shell]  # run in the worktree; $REPO is the main checkout
   tag_paths:             # optional: changed file (glob) -> tags to run, see "Selective runs"
     ".claude/commands/ticket.md": ["*"]
@@ -83,4 +86,7 @@ Use [BASE_EVALS_PROMPT.md](BASE_EVALS_PROMPT.md): a prompt for Claude Code that 
 ## Caveats
 
 - Worktrees live next to the repo as `<repo>-eval/`. `wt-clean` may sweep kept ones once they look merged; that is fine.
-- Check commands and the agent run on your machine with your credentials. Keep deploy scripts out of `checks`, and let the project's own deny rules apply (the copied `.claude/settings.json` does this).
+- **Not a sandbox.** The agent and the checks run as your user. An allowed `yarn build` runs code the agent may have edited, so only run prompts and repos you trust. Never allow an interpreter or a launcher with a wildcard (`node *`, `python3 *`, `npm run *`, `find *`, `rg *`), nor a wildcard before a git subcommand (`git -C * show`): each one allows any command.
+- The agent, checks and judge get a minimal environment (`PATH`, `HOME`, locale, `suite.env`, `suite.env_pass`); only the agent and the judge also get Claude's own sign-in variables. SSH agent and other tokens are not passed.
+- The JSON lists `harness_changed` (files the agent changed in `.claude/`, `CLAUDE.md` or `.mcp.json`, git-ignored ones included) and `agent_denied` (tool calls refused for lack of permission). Both are also printed as `NOTE`. A changed harness file doesn't fail a run, because some tasks update docs there: read it.
+- Keep deploy scripts out of `checks`. Let the project's own deny rules apply (the copied `.claude/settings.json` does this).
