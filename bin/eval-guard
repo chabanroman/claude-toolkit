@@ -2,33 +2,71 @@
 """eval-guard: PreToolUse hook that eval-run gives its agent (never edited by the agent: it lives in the toolkit).
 
 Permission rules match the raw text of a command, so quoting or escaping can slip an option past them
-(`git diff "--output=/x"`, `git diff --o\\utput=/x`). This reads the command the way the shell will and blocks a git
-call that writes a file through `--output` (or any abbreviation), or that it cannot check: shell expansion
-($VAR, $(...), backticks) or text it cannot parse. Exit 2 blocks the call and tells the agent why.
+(`git diff "--output=/x"`, `git diff --o\\utput=/x`). This reads a git command the way the shell will and blocks one
+that writes a file through `--output` (or any abbreviation). Anything the parser below doesn't model fails closed:
+shell expansion ($, backticks, braces, globs, a leading ~), line continuations, a variable assignment before git, or
+text it can't parse. Exit 2 blocks the call and tells the agent why.
+
+  eval-guard --self-test     run the regression cases below
 """
 import json, re, shlex, sys
 
-try:
-    cmd = (json.load(sys.stdin).get("tool_input") or {}).get("command") or ""
-except ValueError:
+BYPASSES = [  # each must be blocked
+    'git diff "--output=/x"', "git diff --o''utput=/x", r"git diff --o\utput=/x", "git diff --outpu=/x",
+    "git -C /a diff --OUTPUT=/x", "git diff --output /x", "git diff $'--output=/x'", "git diff $O",
+    'git log --grep=a#b "--output=/x"', "git diff a #b --output=/x", "git diff {--output=/x,a}",
+    "git diff --outp?t=/x", "git diff --out*=/x", "git diff --o[u]tput=/x", "git diff ~/x",
+    "git diff \\\n--output=/x", "GIT_EXTERNAL_DIFF=/x git diff", 'git diff "unclosed', "git diff `echo x`",
+]
+ALLOWED = [  # each must pass
+    "git diff --stat", "git diff --stat | head", "git log --oneline -5", "git diff HEAD~1 -- src/a.js",
+    "git show HEAD:docs/a.md", "cd /a && git status --short", "git -C /a/b show origin/HEAD:docs/x.md", "ls -la",
+]
+
+
+def check(cmd):
+    """None when the command may run, else the reason to block it."""
+    if not re.search(r"git", cmd, re.I):
+        return None
+    if re.search(r"[$`{}*?\[\]]", cmd):
+        return "shell expansion (or a glob) in a git command can't be checked"
+    if re.search(r"(^|[\s=:])~", cmd):
+        return "a ~ path in a git command can't be checked"
+    if "\\\n" in cmd:
+        return "a line continuation in a git command can't be checked"
+    if re.search(r"(^|[\s;&|(])[A-Za-z_][A-Za-z0-9_]*=\S*\s+git\b", cmd):
+        return "a variable assignment before git can't be checked"
+    try:
+        lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        lexer.commenters = ""            # a `#` mid-word is not a comment to the shell; check every word
+        words = list(lexer)
+    except ValueError:
+        return "the command could not be parsed"
+    if any(re.match(r"--ou", w, re.I) for w in words):
+        return "git's --output writes files anywhere"
+    return None
+
+
+def self_test():
+    bad = [c for c in BYPASSES if not check(c)] + [c for c in ALLOWED if check(c)]
+    for c in bad:
+        print("WRONG:", repr(c), "->", check(c))
+    print("%d/%d ok" % (len(BYPASSES) + len(ALLOWED) - len(bad), len(BYPASSES) + len(ALLOWED)))
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        self_test()
+    try:
+        cmd = (json.load(sys.stdin).get("tool_input") or {}).get("command") or ""
+    except (ValueError, AttributeError):
+        print("Blocked by eval-guard: unreadable hook input", file=sys.stderr)
+        sys.exit(2)
+    why = check(cmd)
+    if why:
+        print("Blocked by eval-guard: %s. Run git without it (plain git status / diff / log / show)." % why,
+              file=sys.stderr)
+        sys.exit(2)
     sys.exit(0)
-if not re.search(r"git", cmd, re.I):
-    sys.exit(0)
-
-
-def block(why):
-    print("Blocked by eval-guard: %s. Run git without it (plain git status / diff / log / show)." % why, file=sys.stderr)
-    sys.exit(2)
-
-
-if re.search(r"[$`]", cmd):
-    block("shell expansion in a git command can't be checked")
-try:
-    lexer = shlex.shlex(cmd, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    words = list(lexer)
-except ValueError:
-    block("the command could not be parsed")
-if any(re.match(r"--ou", w, re.I) for w in words):
-    block("git's --output writes files anywhere")
-sys.exit(0)
