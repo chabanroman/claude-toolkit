@@ -4,8 +4,8 @@
 Permission rules match the raw text of a command, so quoting or escaping can slip an option past them
 (`git diff "--output=/x"`, `git diff --o\\utput=/x`). This reads a git command the way the shell will and blocks one
 that writes a file through `--output` (or any abbreviation). Anything the parser below doesn't model fails closed:
-shell expansion ($, backticks, braces, globs, a leading ~), line continuations, a variable assignment before git, or
-text it can't parse. Exit 2 blocks the call and tells the agent why.
+shell expansion ($, backticks, braces, globs, a leading ~), line breaks, here-docs, comments, a variable assignment
+before git, or text it can't parse. Exit 2 blocks the call and tells the agent why.
 
   eval-guard --self-test     run the regression cases below
 """
@@ -16,7 +16,8 @@ BYPASSES = [  # each must be blocked
     "git -C /a diff --OUTPUT=/x", "git diff --output /x", "git diff $'--output=/x'", "git diff $O",
     'git log --grep=a#b "--output=/x"', "git diff a #b --output=/x", "git diff {--output=/x,a}",
     "git diff --outp?t=/x", "git diff --out*=/x", "git diff --o[u]tput=/x", "git diff ~/x",
-    "git diff \\\n--output=/x", "GIT_EXTERNAL_DIFF=/x git diff", 'git diff "unclosed', "git diff `echo x`",
+    "git diff \\\n--output=/x", "git log #'\ngit diff --output=/x '", "git log <<'E'\nx\nE\ngit diff --output=/x",
+    "git log #x\rgit diff --output=/x", "git log a#'b --output=/x'", "git log x <<<--output=/x", "GIT_EXTERNAL_DIFF=/x git diff", 'git diff "unclosed', "git diff `echo x`",
 ]
 ALLOWED = [  # each must pass
     "git diff --stat", "git diff --stat | head", "git log --oneline -5", "git diff HEAD~1 -- src/a.js",
@@ -32,8 +33,12 @@ def check(cmd):
         return "shell expansion (or a glob) in a git command can't be checked"
     if re.search(r"(^|[\s=:])~", cmd):
         return "a ~ path in a git command can't be checked"
-    if "\\\n" in cmd:
-        return "a line continuation in a git command can't be checked"
+    if re.search(r"[\n\r]", cmd):
+        return "a git command must be one line (line breaks, continuations and here-docs can't be checked)"
+    if "<<" in cmd:
+        return "a here-doc or here-string in a git command can't be checked"
+    if re.search(r"(^|[\s;&|()])#", cmd):
+        return "a comment in a git command can't be checked"
     if re.search(r"(^|[\s;&|(])[A-Za-z_][A-Za-z0-9_]*=\S*\s+git\b", cmd):
         return "a variable assignment before git can't be checked"
     try:
@@ -43,7 +48,7 @@ def check(cmd):
         words = list(lexer)
     except ValueError:
         return "the command could not be parsed"
-    if any(re.match(r"--ou", w, re.I) for w in words):
+    if any(re.search(r"--ou", w, re.I) for w in words):
         return "git's --output writes files anywhere"
     return None
 
