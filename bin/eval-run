@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""eval-run: measure a Claude Code harness on real past tasks.
+
+For every case in a cases.yaml: make a git worktree at the case's base commit, run the agent on the prompt
+non-interactively, run the case's checks, optionally ask a judge, repeat `runs` times, print a pass-rate table
+and write results JSON. Needs: python3, git, and PyYAML or ruby (to read YAML). Nothing is committed or pushed.
+
+  eval-run --cases .claude/evals/cases.yaml [--only id1,id2] [--tags a,b] [--changed-since REV] [--runs N]
+           [--repo PATH] [--agent-cmd CMD] [--judge-cmd CMD|none] [--keep] [--dry-run] [--out DIR]
+
+Selecting cases (all optional, combined with AND): --only picks ids, --tags picks cases that carry any of the tags,
+--changed-since REV picks cases whose tags match the files changed between REV and HEAD, through the suite's
+`tag_paths` (glob -> tags). A changed harness file (CLAUDE.md, .claude/**) that matches no glob selects every case.
+
+Agent and judge commands read the prompt on stdin. The agent runs inside the worktree with EVAL_CASE, EVAL_RUN
+and EVAL_BASE set. Checks run in the worktree after `git add -A` (outside node_modules), with BASE set, so
+`git diff --cached $BASE` is everything the agent changed. See docs/EVALS.md.
+"""
+import argparse, json, os, re, subprocess, sys, time, shutil
+
+# Flags checked against https://code.claude.com/docs/en/cli-reference and /headless (Dec 2026): -p reads the prompt from
+# stdin; since Claude Code v2.1.302 a -p run with no permission mode starts in Manual mode and DENIES anything that needs
+# approval, and acceptEdits only auto-approves edits and mkdir/touch/rm/mv/cp/sed, so the Bash commands an agent needs
+# for verification (yarn build, git, ...) have to be listed in --allowedTools. The project's own deny rules and hooks
+# (copied .claude/settings.json) still apply. Override with --agent-cmd or EVAL_AGENT_CMD.
+DEFAULT_AGENT = ("claude -p --permission-mode acceptEdits --no-session-persistence "
+                 "--allowedTools 'Bash(yarn *),Bash(npm run *),Bash(node *),Bash(python3 *),Bash(git status*),"
+                 "Bash(git diff*),Bash(git log*),Bash(git show*),"
+                 "Bash(git -C * show *),Bash(git -C * log *),Bash(git -C * ls-tree *),Bash(ls*),Bash(cat *),Bash(grep *),Bash(rg *),Bash(find *)'")
+# The judge only reads text from stdin and answers one JSON line; dontAsk denies every tool call that would prompt.
+DEFAULT_JUDGE = "claude -p --permission-mode dontAsk --no-session-persistence"
+
+
+def load_yaml(path):
+    try:
+        import yaml
+        with open(path) as f:
+            return yaml.safe_load(f)
+    except ImportError:
+        pass
+    if shutil.which("ruby"):
+        out = subprocess.run(["ruby", "-ryaml", "-rjson", "-e", "puts JSON.generate(YAML.respond_to?(:unsafe_load_file) ? YAML.unsafe_load_file(ARGV[0]) : YAML.load_file(ARGV[0]))", path],
+                             capture_output=True, text=True)
+        if out.returncode == 0:
+            return json.loads(out.stdout)
+        sys.exit("ruby could not read %s: %s" % (path, out.stderr.strip()))
+    sys.exit("need a YAML reader: pip3 install pyyaml (or have ruby on PATH)")
+
+
+def sh(cmd, cwd, env=None, stdin=None, timeout=None):
+    """Run a shell command; returns (exit code, combined output). Never raises on failure or timeout."""
+    try:
+        p = subprocess.run(cmd, shell=True, cwd=cwd, env=env, input=stdin, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, (p.stdout + p.stderr)
+    except subprocess.TimeoutExpired:
+        return 124, "timed out after %ss" % timeout
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo] + list(args), capture_output=True, text=True)
+
+
+def glob_re(pat):
+    """Glob -> regex: `**` crosses directories, `*` and `?` stay inside one path segment."""
+    out, i = "", 0
+    while i < len(pat):
+        if pat.startswith("**/", i):
+            out += "(?:.*/)?"; i += 3
+        elif pat.startswith("**", i):
+            out += ".*"; i += 2
+        elif pat[i] == "*":
+            out += "[^/]*"; i += 1
+        elif pat[i] == "?":
+            out += "[^/]"; i += 1
+        else:
+            out += re.escape(pat[i]); i += 1
+    return re.compile("^" + out + "$")
+
+
+def tags_for_changes(files, suite):
+    """Map changed files to a set of tags using suite.tag_paths. Returns (tags, select_all, reasons).
+    '*' as a tag, or a changed harness file that no glob matches, selects every case. An empty tag list means
+    "known, selects nothing" (for example the eval files themselves)."""
+    mapping = [(glob_re(g), list(t or [])) for g, t in (suite.get("tag_paths") or {}).items()]
+    harness = [glob_re(g) for g in (suite.get("harness_paths") or ["CLAUDE.md", ".claude/**"])]
+    tags, reasons, select_all = set(), [], False
+    for f in files:
+        hit = [t for rx, t in mapping if rx.match(f)]
+        if hit:
+            for t in hit:
+                tags.update(t)
+            if any("*" in t for t in hit):
+                select_all = True
+                reasons.append("%s -> every case" % f)
+        elif any(rx.match(f) for rx in harness):
+            select_all = True
+            reasons.append("%s is a harness file with no tag_paths entry -> every case" % f)
+    return tags, select_all, reasons
+
+
+def select_cases(cases, suite, a):
+    """Apply --only, --tags and --changed-since (AND). Prints the reasoning to stderr."""
+    if a.only:
+        want = set(a.only.split(","))
+        cases = [c for c in cases if c["id"] in want]
+    if a.tags:
+        want = set(t.strip() for t in a.tags.split(",") if t.strip())
+        cases = [c for c in cases if want & set(c.get("tags") or [])]
+    if a.changed_since:
+        r = git(os.path.abspath(a.repo), "diff", "--name-only", a.changed_since, "HEAD")
+        if r.returncode:
+            sys.exit("--changed-since %s: %s" % (a.changed_since, r.stderr.strip()))
+        files = [f for f in r.stdout.split("\n") if f]
+        tags, select_all, reasons = tags_for_changes(files, suite)
+        print("changed since %s: %d file(s)" % (a.changed_since, len(files)), file=sys.stderr)
+        for x in reasons:
+            print("  " + x, file=sys.stderr)
+        if not select_all:
+            cases = [c for c in cases if tags & set(c.get("tags") or [])]
+        print("  tags: %s; selected: %s" % (",".join(sorted(tags)) or "-", ",".join(c["id"] for c in cases) or "none"),
+              file=sys.stderr)
+    return cases
+
+
+def judge_prompt(case, wt, base):
+    noise = [":!node_modules"] + [":!.claude/" + x for x in ("commands", "agents", "hooks", "skills", "settings.json")]
+    diff = git(wt, "diff", "--cached", base, "--", ".", *noise).stdout[:60000]
+    ref = ""
+    if case.get("fix_commit"):
+        ref = git(wt, "diff", base, case["fix_commit"]).stdout[:40000]
+    return ("You grade a code change. Task given to the agent:\n%s\n\nRubric (each line must hold):\n%s\n\n"
+            "Reference change that really shipped (one valid solution, not the only one):\n%s\n\n"
+            "Agent's change:\n%s\n\nAnswer with ONE line of JSON only: "
+            '{"pass": true|false, "score": 1-5, "reason": "<one sentence>"}' % (case["prompt"], case.get("rubric", ""), ref, diff))
+
+
+def parse_judge(text):
+    for line in reversed(text.strip().splitlines()):
+        line = line.strip().strip("`")
+        if line.startswith("{"):
+            try:
+                return json.loads(line)
+            except ValueError:
+                pass
+    return {"pass": False, "score": 0, "reason": "judge gave no JSON: " + text.strip()[:120]}
+
+
+def run_case(case, n, suite, a):
+    repo = os.path.abspath(a.repo)
+    base = git(repo, "rev-parse", "--verify", case["base"] + "^{commit}").stdout.strip()
+    if not base:
+        return {"case": case["id"], "run": n, "error": "base %s not found in %s" % (case["base"], repo)}
+    root = a.worktrees or os.path.join(os.path.dirname(repo), os.path.basename(repo) + "-eval")
+    os.makedirs(root, exist_ok=True)
+    wt = os.path.join(root, "%s-%d-%d" % (case["id"], n, os.getpid()))
+    r = git(repo, "worktree", "add", "--detach", wt, base)
+    if r.returncode:
+        return {"case": case["id"], "run": n, "error": r.stderr.strip()}
+    env = dict(os.environ, EVAL_CASE=case["id"], EVAL_RUN=str(n), EVAL_BASE=base, BASE=base, REPO=repo)
+    env.update({k: os.path.expandvars(str(v)) for k, v in (suite.get("env") or {}).items()})
+    res = {"case": case["id"], "run": n, "base": base}
+    try:
+        for cmd in suite.get("setup") or []:
+            code, out = sh(cmd, wt, env)
+            if code:
+                res["error"] = "setup failed: %s\n%s" % (cmd, out[-500:])
+                return res
+        t0 = time.time()
+        if a.dry_run:
+            res["agent"] = "dry-run: agent not run"
+        else:
+            code, out = sh(a.agent_cmd, wt, env, stdin=case["prompt"], timeout=suite.get("timeout_s", 1800))
+            res.update(agent_exit=code, agent_tail=out[-1500:])
+        res["seconds"] = round(time.time() - t0)
+        sh("git add -A -- . ':!node_modules'", wt, env)
+        names = git(wt, "diff", "--cached", "--name-only", base, "--", ".", ":!.claude", ":!node_modules").stdout.split()
+        res["files_changed"] = len(names)
+        res["files"] = names
+        res["files_ok"] = len(names) <= case.get("files_changed_max", 10 ** 6)
+        res["checks"] = {}
+        for chk in case.get("checks") or []:
+            code, out = sh(chk["cmd"], wt, env, timeout=suite.get("check_timeout_s", 900))
+            res["checks"][chk["name"]] = {"pass": code == 0, "tail": out[-400:] if code else ""}
+        if a.judge_cmd != "none" and not a.dry_run:
+            code, out = sh(a.judge_cmd, wt, env, stdin=judge_prompt(case, wt, base), timeout=600)
+            res["judge"] = parse_judge(out)
+        res["pass"] = (res["files_ok"] and all(c["pass"] for c in res["checks"].values())
+                       and (a.judge_cmd == "none" or a.dry_run or bool(res["judge"].get("pass"))))
+    finally:
+        if not a.keep:
+            git(repo, "worktree", "remove", "--force", wt)
+            git(repo, "worktree", "prune")
+        else:
+            res["worktree"] = wt
+    return res
+
+
+def table(results, cases):
+    rows = [("case", "runs", "pass", "checks", "files<=max", "judge", "avg s")]
+    for c in cases:
+        rs = [r for r in results if r["case"] == c["id"] and "error" not in r]
+        if not rs:
+            rows.append((c["id"], "0", "ERROR", "-", "-", "-", "-"))
+            continue
+        k = len(rs)
+        chk = sum(all(x["pass"] for x in r["checks"].values()) for r in rs)
+        jd = [r for r in rs if "judge" in r]
+        rows.append((c["id"], str(k), "%d/%d" % (sum(bool(r["pass"]) for r in rs), k), "%d/%d" % (chk, k),
+                     "%d/%d" % (sum(r["files_ok"] for r in rs), k),
+                     "%d/%d" % (sum(bool(r["judge"].get("pass")) for r in jd), len(jd)) if jd else "-",
+                     str(round(sum(r["seconds"] for r in rs) / k))))
+    w = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    for i, r in enumerate(rows):
+        print("  ".join(x.ljust(w[j]) for j, x in enumerate(r)))
+        if i == 0:
+            print("  ".join("-" * x for x in w))
+    done = [r for r in results if "error" not in r]
+    print("\noverall: %d/%d runs passed" % (sum(bool(r["pass"]) for r in done), len(done)))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--cases", default=".claude/evals/cases.yaml")
+    ap.add_argument("--repo", default=".")
+    ap.add_argument("--only", help="comma-separated case ids")
+    ap.add_argument("--tags", help="comma-separated tags: cases that carry any of them")
+    ap.add_argument("--changed-since", metavar="REV",
+                    help="cases whose tags match files changed between REV and HEAD (suite.tag_paths); "
+                         "an unmapped harness file (CLAUDE.md, .claude/**) selects all")
+    ap.add_argument("--runs", type=int, help="override runs for every case")
+    ap.add_argument("--agent-cmd", default=os.environ.get("EVAL_AGENT_CMD", DEFAULT_AGENT))
+    ap.add_argument("--judge-cmd", default=os.environ.get("EVAL_JUDGE_CMD", DEFAULT_JUDGE), help="'none' skips the judge")
+    ap.add_argument("--worktrees", help="where worktrees go (default: ../<repo>-eval)")
+    ap.add_argument("--out", default="eval-results")
+    ap.add_argument("--keep", action="store_true", help="keep the worktrees")
+    ap.add_argument("--dry-run", action="store_true", help="make worktrees, run setup and checks; no agent, no judge")
+    a = ap.parse_args()
+
+    data = load_yaml(a.cases)
+    suite, cases = data.get("suite") or {}, data["cases"]
+    cases = select_cases(cases, suite, a)
+    if not cases:
+        print("no cases selected; nothing to run", file=sys.stderr)
+        return
+    results = []
+    for c in cases:
+        for n in range(1, (a.runs or c.get("runs", 1)) + 1):
+            print("== %s run %d" % (c["id"], n), file=sys.stderr)
+            results.append(run_case(c, n, suite, a))
+    table(results, cases)
+    os.makedirs(a.out, exist_ok=True)
+    path = os.path.join(a.out, time.strftime("%Y%m%d-%H%M%S") + ".json")
+    with open(path, "w") as f:
+        json.dump({"cases_file": a.cases, "agent_cmd": a.agent_cmd, "selected": [c["id"] for c in cases], "results": results}, f, indent=2)
+    print("results:", path)
+    for r in results:
+        if "error" in r:
+            print("ERROR %s run %s: %s" % (r["case"], r["run"], r["error"]), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

@@ -96,6 +96,7 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 | `crcb` | Same, session named `<folder>:<branch>`. |
 | `wt CDP-123 [slug]` | New worktree `../<repo>-wt/cdp-123[-slug]` + branch + deps + Claude running `/pickup CDP-123`. Run it in several terminals for parallel tickets. `WT_BASE=origin/dev wt …` branches off dev. |
 | `wt-clean` | Shows finished work: every worktree (`../<repo>-wt/`, `.claude/worktrees/`, …) and local branch that is merged (or whose PR is merged, via `gh`, for squash merges) and has no uncommitted changes. `wt-clean --yes` removes them and their branch on origin. Unmerged or dirty ones are kept. Claude runs it at the start of `/pickup` and after a merge. |
+| `eval-run [--cases FILE] [--only ID] [--runs N]` | In a repo that has `.claude/evals/cases.yaml`: runs each case in a throwaway worktree at its base commit through `claude -p`, runs the checks (and an LLM judge), repeats and prints pass rates. Use it before and after changing rules, skills, agents or hooks. [EVALS](EVALS.md). |
 | `claude-hook-enable` | In a repo: strip Claude attribution from every commit. |
 | `toolkit-sync "msg"` | Commit + push all toolkit changes. |
 

@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 Request: $ARGUMENTS
 
-1. **Gather what the request points at first.** A ticket id or Linear URL → read the issue, its comments and images, through the project's Linear binding (`~/.claude/CLAUDE.md`); a prefix outside the bound teams is not this project's ticket — say so. A Sentry link or error → read the issue and latest event. A Figma link → read the frame.
+1. **Gather what the request points at first.** A ticket id or Linear URL → read the issue, its comments and images, through the project's Linear binding (`~/.claude/CLAUDE.md`); a prefix outside the bound teams is not this project's ticket — say so. A Sentry link or error → read the issue and latest event. A Figma link → read the frame. If the project keeps specs or contracts for the work (a `docs/` or `specs/` folder, an API contract the ticket names), read the matching one before implementing and check the result against it.
 
 2. **Classify, using the routing table in `~/.claude/CLAUDE.md` and the agents, skills and commands this project has.** Pick exactly one:
    - **inline**: small, one concern
