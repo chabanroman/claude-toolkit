@@ -18,17 +18,84 @@ BYPASSES = [  # each must be blocked
     "git diff --outp?t=/x", "git diff --out*=/x", "git diff --o[u]tput=/x", "git diff ~/x",
     "git diff \\\n--output=/x", "git log #'\ngit diff --output=/x '", "git log <<'E'\nx\nE\ngit diff --output=/x",
     "git log #x\rgit diff --output=/x", "git log a#'b --output=/x'", "git log x <<<--output=/x", "GIT_EXTERNAL_DIFF=/x git diff", 'git diff "unclosed', "git diff `echo x`",
+    # a compound command: the git part is still checked, and anything that could reach git from another part fails closed
+    "export GIT_EXTERNAL_DIFF=/x; git diff", "grep a b; GIT_PAGER=x git log", "ls *; git diff --output=/x",
+    "grep -rn x src --include=*.js | head; git diff --output=/x", "echo $(git diff --output=/x)",
+    "grep x <(git diff --output=/x)", "env GIT_DIR=/x git log", "grep 'a; git diff --output=/x", "cd /a; git diff --ou=/x",
+    # git grep's pager option runs any program
+    "git -C /a grep -Ox foo", "git grep -O foo", "git grep --open-files-in-pager=x foo", "git grep -nO foo",
+    "git grep --open foo", "git -C /a grep -n -iO foo HEAD", "git grep -nO1 foo", "git grep '-'O foo",
+    # --no-index searches any files on disk, outside the repo
+    "git -C /a grep --no-index foo /etc", "git grep --no-i foo /x",
 ]
 ALLOWED = [  # each must pass
     "git diff --stat", "git diff --stat | head", "git log --oneline -5", "git diff HEAD~1 -- src/a.js",
     "git show HEAD:docs/a.md", "cd /a && git status --short", "git -C /a/b show origin/HEAD:docs/x.md", "ls -la",
+    # globs and patterns in the parts that are not git (the eval agents' usual search one-liners)
+    'git status --short | head; grep -rnE "a|b" src --include=*.js --include=*.vue | head -80',
+    "git diff HEAD -- .claude/DS_COVERAGE.md | grep '^[+-]'", "grep -rn x src --include=*.vue; git log --oneline -3",
+    "git diff --cached -U0 | grep -E '^\\+' | cut -c1-200 | head",
+    'git -C /a/b grep -n -iE "listed_elsewhere|x" origin/HEAD -- docs/tickets',
 ]
+
+# Parts of a compound command that can't reach git: they read, filter or move around. Any other word before a part
+# (export, env, eval, a NAME=value, a function) could set up what git runs, so the whole command gets the strict check.
+SAFE_NEIGHBOURS = {"grep", "egrep", "head", "tail", "wc", "cut", "sort", "uniq", "ls", "cat", "echo", "sed", "tr", "cd"}
+
+
+def split_parts(cmd):
+    """The parts of a compound command (split on | & ; outside quotes), as raw text, or None if the quoting is unclosed."""
+    parts, cur, quote, i = [], "", None, 0
+    while i < len(cmd):
+        ch = cmd[i]
+        if quote:
+            cur = cur + ch
+            if ch == "\\" and quote == '"' and i + 1 < len(cmd):
+                cur = cur + cmd[i + 1]
+                i = i + 1
+            elif ch == quote:
+                quote = None
+        elif ch == "\\" and i + 1 < len(cmd):
+            cur = cur + ch + cmd[i + 1]
+            i = i + 1
+        elif ch in "'\"":
+            quote = ch
+            cur = cur + ch
+        elif ch in "|&;":
+            parts.append(cur)
+            cur = ""
+        else:
+            cur = cur + ch
+        i = i + 1
+    if quote:
+        return None
+    return [p.strip() for p in parts + [cur] if p.strip()]
 
 
 def check(cmd):
-    """None when the command may run, else the reason to block it."""
+    """None when the command may run, else the reason to block it.
+
+    A compound command whose other parts only read or filter (SAFE_NEIGHBOURS) is checked part by part, so a glob in
+    `grep --include=*.js` next to `git status` no longer blocks the whole line. Command substitution, process
+    substitution, line breaks and here-docs anywhere keep the whole-line check."""
     if not re.search(r"git", cmd, re.I):
         return None
+    if not re.search(r"\$\(|`|<\(|>\(|[\n\r]|<<", cmd):
+        parts = split_parts(cmd)
+        # Part by part only when every part starts with `git` or a safe neighbour; anything else (export, env, a
+        # NAME=value) could change what git does, so the whole line gets the strict check.
+        if parts and len(parts) > 1 and all(p.split()[0] == "git" or p.split()[0] in SAFE_NEIGHBOURS for p in parts):
+            for p in parts:
+                if re.search(r"git", p, re.I):
+                    why = check_one(p)
+                    if why:
+                        return why
+            return None
+    return check_one(cmd)
+
+
+def check_one(cmd):
+    """The strict check of one command line: anything the parser below doesn't model fails closed."""
     if re.search(r"[$`{}*?\[\]]", cmd):
         return "shell expansion (or a glob) in a git command can't be checked"
     if re.search(r"(^|[\s=:])~", cmd):
@@ -50,6 +117,16 @@ def check(cmd):
         return "the command could not be parsed"
     if any(re.search(r"--ou", w, re.I) for w in words):
         return "git's --output writes files anywhere"
+    # `git grep -O<cmd>` / `--open-files-in-pager` starts a program. Short options can be bundled (`-nO`), so any
+    # single-dash word holding an O counts, after `grep` and before a `--`. (`-O1` is still blocked: fail closed.)
+    if "grep" in words:
+        rest = words[words.index("grep") + 1:]
+        rest = rest[:rest.index("--")] if "--" in rest else rest
+        if any(re.match(r"--op", w, re.I) or (re.match(r"-[^-]", w) and "O" in w) for w in rest):
+            return "git grep's -O / --open-files-in-pager runs a program"
+        # Any abbreviation git accepts for --no-index (`--no-i` and longer) reads files outside the repo.
+        if any(re.match(r"--no-i", w, re.I) for w in rest):
+            return "git grep --no-index reads files outside the repo"
     return None
 
 

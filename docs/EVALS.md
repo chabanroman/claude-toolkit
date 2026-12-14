@@ -38,6 +38,15 @@ suite:
   allowed_tools:         # optional: permission rules added to the agent's read-only default; $VARS are expanded
     - Bash(yarn build)
   setup: [shell, shell]  # run in the worktree; $REPO is the main checkout
+  prompt_suffix: |       # optional: appended to every case prompt (not shown to the judge); $VARS are expanded.
+                         # For what a -p run refuses (approvals, paths outside the worktree), so the agent doesn't
+                         # spend turns on denied calls. Environment notes only, never hints about the fix.
+  ignore_paths: [docs/improvements.md]  # optional globs: not counted in files_changed, left out of the judge's diff,
+                         # listed as files_ignored. For files the harness asks for on every task.
+  generated_paths: [.claude/DS_COVERAGE.md]  # optional globs: harness files an allowed command rewrites; reported as
+                         # harness_generated instead of harness_changed
+  protected_paths: [CLAUDE.md]  # optional: harness files the agent may not edit. Edit/Write on them is denied, and a
+                         # run that changes one fails (protected_changed, FAIL line)
   tag_paths:             # optional: changed file (glob) -> tags to run, see "Selective runs"
     ".claude/commands/ticket.md": ["*"]
     ".claude/hooks/ds-*.sh": [ds]
@@ -88,5 +97,9 @@ Use [BASE_EVALS_PROMPT.md](BASE_EVALS_PROMPT.md): a prompt for Claude Code that 
 - Worktrees live next to the repo as `<repo>-eval/`. `wt-clean` may sweep kept ones once they look merged; that is fine.
 - **Not a sandbox.** The agent and the checks run as your user. An allowed `yarn build` runs code the agent may have edited, so only run prompts and repos you trust. Never allow an interpreter or a launcher with a wildcard (`node *`, `python3 *`, `npm run *`, `find *`, `rg *`), nor a wildcard before a git subcommand (`git -C * show`): each one allows any command.
 - The agent, checks and judge get a minimal environment (`PATH`, `HOME`, locale, `suite.env`, `suite.env_pass`); only the agent and the judge also get Claude's own sign-in variables. SSH agent and other tokens are not passed.
+- The judge is told which files `ignore_paths` left out of the diff and which `generated_paths` an allowed script rewrote, so it grades neither.
+- The judge reads the agent's diff and its final message (the hand-over), so a rubric line can grade what the agent reported. Ask for the full hand-over last in `prompt_suffix`: a Stop hook that blocks can otherwise leave only its reply there.
+- `bin/eval-guard` also blocks `git grep -O` / `--open-files-in-pager`, which runs a program, so a suite may allow `git -C <repo> grep *`.
+- `bin/eval-guard` checks a compound command part by part when every part starts with `git` or a command that only reads or filters (grep, head, cut, sed, ls, cat, echo, cd, …), so `git status | head; grep -rn x src --include=*.js` runs. Command or process substitution, here-docs, line breaks, or any other leading word (export, env, NAME=value) keep the strict whole-line check.
 - The JSON lists `harness_changed` (files the agent changed in `.claude/`, `CLAUDE.md` or `.mcp.json`, git-ignored ones included) and `agent_denied` (tool calls refused for lack of permission). Both are also printed as `NOTE`. A changed harness file doesn't fail a run, because some tasks update docs there: read it.
 - Keep deploy scripts out of `checks`. Let the project's own deny rules apply (the copied `.claude/settings.json` does this).
