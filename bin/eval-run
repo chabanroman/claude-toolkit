@@ -38,7 +38,7 @@ GUARD_SETTINGS = json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks
     {"type": "command", "command": shlex.quote(GUARD), "timeout": 10}]}]}})
 # The judge only reads text from stdin: no tools, no settings, hooks, CLAUDE.md or MCP servers, in an empty folder.
 DEFAULT_JUDGE = ("claude -p --restricted --safe-mode --strict-mcp-config --tools '' --permission-mode dontAsk "
-                 "--no-session-persistence")
+                 "--no-session-persistence --output-format json")
 
 # Nothing else from the caller's environment reaches the agent, the checks or the judge (suite.env_pass adds names).
 ENV_KEEP = ["PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TMPDIR"]
@@ -85,19 +85,62 @@ def exclude_spec(globs):
     return [":(exclude,glob)%s" % g for g in globs or []]
 
 
-def parse_agent(out):
-    """(report text, denied tool calls) from `--output-format json`, whose one line may sit between warnings on stderr.
-    Any other output is returned as it is, with None for the denied calls."""
+def result_line(out):
+    """The `type: result` object `claude -p --output-format json` prints, which may sit between warnings on stderr;
+    None when the output has none (plain text, a custom command)."""
     for line in out.splitlines():
         try:
             d = json.loads(line)
         except ValueError:
             continue
         if isinstance(d, dict) and d.get("type") == "result":
-            denied = [{"tool": x.get("tool_name"), "input": json.dumps(x.get("tool_input"), ensure_ascii=False)[:300]}
-                      for x in d.get("permission_denials") or []]
-            return str(d.get("result") or ""), denied
-    return out, None
+            return d
+    return None
+
+
+def num(x):
+    return x if isinstance(x, (int, float)) and not isinstance(x, bool) else None
+
+
+def usage_of(d):
+    """Tokens and cost as claude reported them, or None for each figure it did not report (never estimated).
+    `modelUsage` sums every model the session used, subagents included; `usage` (main loop only) is the fallback.
+    input_tokens counts uncached input plus cache writes and reads, all of which the model read."""
+    out = {"input_tokens": None, "output_tokens": None, "cache_read_tokens": None, "cost_usd": None, "num_turns": None,
+           "api_ms": None}
+    if not d:
+        return out
+    per_model = d.get("modelUsage")
+    if isinstance(per_model, dict) and per_model:
+        rows = [m for m in per_model.values() if isinstance(m, dict)]
+        keys = {"in": ("inputTokens", "cacheCreationInputTokens", "cacheReadInputTokens"), "out": ("outputTokens",),
+                "read": ("cacheReadInputTokens",)}
+    else:
+        rows = [d.get("usage")] if isinstance(d.get("usage"), dict) else []
+        keys = {"in": ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"), "out": ("output_tokens",),
+                "read": ("cache_read_input_tokens",)}
+
+    def total(names):
+        vals = [num(r.get(k)) for r in rows for k in names if k in r]
+        vals = [v for v in vals if v is not None]
+        return int(sum(vals)) if vals else None
+    out.update(input_tokens=total(keys["in"]), output_tokens=total(keys["out"]), cache_read_tokens=total(keys["read"]))
+    cost = num(d.get("total_cost_usd"))
+    out["cost_usd"] = round(cost, 4) if cost is not None else None
+    out["num_turns"] = num(d.get("num_turns"))
+    out["api_ms"] = num(d.get("duration_api_ms"))
+    return out
+
+
+def parse_agent(out):
+    """(report text, denied tool calls, usage) from `--output-format json`. Any other output is returned as it is,
+    with None for the denied calls and every usage figure."""
+    d = result_line(out)
+    if d is None:
+        return out, None, usage_of(None)
+    denied = [{"tool": x.get("tool_name"), "input": json.dumps(x.get("tool_input"), ensure_ascii=False)[:300]}
+              for x in d.get("permission_denials") or []]
+    return str(d.get("result") or ""), denied, usage_of(d)
 
 
 def harness_files(wt):
@@ -239,6 +282,9 @@ def judge_prompt(case, wt, base, before, ignore=None, report="", generated=None)
 
 
 def parse_judge(text):
+    d = result_line(text)
+    if d is not None:
+        text = str(d.get("result") or "")
     for line in reversed(text.strip().splitlines()):
         line = line.strip().strip("`")
         if line.startswith("{"):
@@ -280,8 +326,10 @@ def run_case(case, n, suite, a):
         else:
             cmd = a.agent_cmd or agent_command(suite, env)
             code, out = sh(cmd, wt, claude_env, stdin=agent_prompt(case, suite, env), timeout=suite.get("timeout_s", 1800))
-            report, denied = parse_agent(out)
+            report, denied, usage = parse_agent(out)
             res.update(agent_exit=code, agent_tail=report[-1500:], agent_denied=denied)
+            res["agent_seconds"] = round(time.time() - t0, 1)
+            res["agent_usage"] = usage
             res["_report"] = report
             now = harness_files(wt)
             changed = sorted(p for p in set(now) | set(harness) if now.get(p) != harness.get(p))
@@ -304,11 +352,14 @@ def run_case(case, n, suite, a):
             code, out = sh(chk["cmd"], wt, env, timeout=suite.get("check_timeout_s", 900))
             res["checks"][chk["name"]] = {"pass": code == 0, "tail": out[-400:] if code else ""}
         if a.judge_cmd != "none" and not a.dry_run:
+            t1 = time.time()
             with tempfile.TemporaryDirectory(prefix="eval-judge-") as empty:
                 code, out = sh(a.judge_cmd, empty, claude_env, stdin=judge_prompt(case, wt, base, before, suite.get("ignore_paths"),
                                                                        res.pop("_report", ""), suite.get("generated_paths")),
                                timeout=600)
             res["judge"] = parse_judge(out)
+            res["judge_seconds"] = round(time.time() - t1, 1)
+            res["judge_usage"] = usage_of(result_line(out))
         res["pass"] = (res["files_ok"] and not res.get("protected_changed") and all(c["pass"] for c in res["checks"].values())
                        and (a.judge_cmd == "none" or a.dry_run or bool(res["judge"].get("pass"))))
     finally:
@@ -321,20 +372,62 @@ def run_case(case, n, suite, a):
     return res
 
 
+def median(xs):
+    xs = sorted(x for x in xs if x is not None)
+    if not xs:
+        return None
+    m = len(xs) // 2
+    return xs[m] if len(xs) % 2 else (xs[m - 1] + xs[m]) / 2
+
+
+def run_figures(r):
+    """Per-run time, tokens and cost of the agent plus the judge; None where a figure is unknown. Results written before
+    these fields existed have only `seconds` (agent wall time) and no usage."""
+    au, ju = r.get("agent_usage") or {}, r.get("judge_usage") or {}
+    secs = r.get("agent_seconds", r.get("seconds"))
+    if secs is not None and r.get("judge_seconds") is not None:
+        secs = secs + r["judge_seconds"]
+
+    def both(k):
+        a, j = au.get(k), ju.get(k)
+        if a is None:
+            return None  # the agent's figure is the bulk; without it a sum would mislead
+        return a + (j or 0)
+    return {"seconds": secs, "input_tokens": both("input_tokens"), "output_tokens": both("output_tokens"),
+            "cost_usd": both("cost_usd")}
+
+
+def case_medians(rs):
+    figs = [run_figures(r) for r in rs]
+    return {k: median([f[k] for f in figs]) for k in ("seconds", "input_tokens", "output_tokens", "cost_usd")}
+
+
+def fmt_tokens(n):
+    if n is None:
+        return "-"
+    return "%.1fM" % (n / 1e6) if n >= 1e6 else "%dk" % round(n / 1e3) if n >= 1e3 else str(int(n))
+
+
+def fmt_cost(c):
+    return "-" if c is None else "$%.2f" % c
+
+
 def table(results, cases):
-    rows = [("case", "runs", "pass", "checks", "files<=max", "judge", "avg s")]
+    rows = [("case", "runs", "pass", "checks", "files<=max", "judge", "med s", "med in", "med out", "med $")]
     for c in cases:
         rs = [r for r in results if r["case"] == c["id"] and "error" not in r]
         if not rs:
-            rows.append((c["id"], "0", "ERROR", "-", "-", "-", "-"))
+            rows.append((c["id"], "0", "ERROR", "-", "-", "-", "-", "-", "-", "-"))
             continue
         k = len(rs)
         chk = sum(all(x["pass"] for x in r["checks"].values()) for r in rs)
         jd = [r for r in rs if "judge" in r]
+        med = case_medians(rs)
         rows.append((c["id"], str(k), "%d/%d" % (sum(bool(r["pass"]) for r in rs), k), "%d/%d" % (chk, k),
                      "%d/%d" % (sum(r["files_ok"] for r in rs), k),
                      "%d/%d" % (sum(bool(r["judge"].get("pass")) for r in jd), len(jd)) if jd else "-",
-                     str(round(sum(r["seconds"] for r in rs) / k))))
+                     "-" if med["seconds"] is None else str(round(med["seconds"])),
+                     fmt_tokens(med["input_tokens"]), fmt_tokens(med["output_tokens"]), fmt_cost(med["cost_usd"])))
     w = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     for i, r in enumerate(rows):
         print("  ".join(x.ljust(w[j]) for j, x in enumerate(r)))
@@ -342,6 +435,11 @@ def table(results, cases):
             print("  ".join("-" * x for x in w))
     done = [r for r in results if "error" not in r]
     print("\noverall: %d/%d runs passed" % (sum(bool(r["pass"]) for r in done), len(done)))
+    costs = [run_figures(r)["cost_usd"] for r in done]
+    if any(c is not None for c in costs):
+        print("cost: $%.2f reported by claude (%d of %d runs reported it)"
+              % (sum(c for c in costs if c is not None), sum(c is not None for c in costs), len(done)))
+    print("med s = agent + judge wall time; med in / out = tokens the agent and judge read / wrote (input includes cache)")
 
 
 def main():

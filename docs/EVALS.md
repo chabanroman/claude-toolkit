@@ -15,7 +15,16 @@ For every case, `runs` times:
 5. Optional judge: a separate `claude -p` with no tools, settings, hooks, `CLAUDE.md` or MCP servers, started in an empty temporary folder so nothing the agent wrote can configure it. It gets the task, the rubric, the real fix as a reference and the agent's diff, and answers one JSON line `{"pass","score","reason"}`.
 6. Removes the worktree (`--keep` keeps it).
 
-A run passes when every check passes, the file count is within `files_changed_max` and the judge says pass. The table shows pass rates per case, results go to `eval-results/<timestamp>.json` (add it to `.gitignore`).
+A run passes when every check passes, the file count is within `files_changed_max` and the judge says pass. The table shows pass rates per case, plus the median time (agent + judge wall time), input and output tokens and cost per run; results go to `eval-results/<timestamp>.json` (add it to `.gitignore`).
+
+Time, tokens and cost per run, in the JSON:
+
+| Field | What |
+|---|---|
+| `agent_seconds`, `judge_seconds` | Wall time of the agent and the judge. `seconds` stays as before: agent plus the harness bookkeeping around it. |
+| `agent_usage`, `judge_usage` | From the `result` line of `claude -p --output-format json`: `input_tokens` (uncached input + cache writes + cache reads, summed over every model the session used, subagents included), `output_tokens`, `cache_read_tokens`, `cost_usd` (`total_cost_usd`), `num_turns`, `api_ms`. |
+
+A figure claude didn't report is `null`, never estimated: a custom `--agent-cmd` / `--judge-cmd` that prints plain text gives `null` everywhere, and so does `--judge-cmd none` (no judge fields at all). `cost_usd` is the list price claude computes, also on a subscription where you don't pay per token. Files written before these fields existed still read; their tables show `-`.
 
 ```bash
 eval-run --dry-run                       # worktrees + setup + checks, no agent, no judge: validates the cases
@@ -63,6 +72,24 @@ cases:
 ```
 
 Good cases: shipped, small to medium, with a symptom a person could describe, whose base builds. Write the prompt like the ticket (symptom and constraints), never the solution.
+
+## Comparing two runs (eval-compare)
+
+```bash
+eval-compare                                  # the two newest eval-results/*.json of this repo, older one first
+eval-compare eval-results/A.json eval-results/B.json
+eval-compare --dir path/to/results            # the two newest files in another folder
+```
+
+For each case both files ran: pass rate before and after, `up` / `down` / `same` / `REGRESSION`, and the change in median time, input tokens, output tokens and cost per run (agent + judge). Cases only in the newer file are listed as new, cases only in the older one as gone. It ends with each file's overall pass rate, the rate over the shared cases when the sets differ, and the list of regressions.
+
+- A case **regresses** when its pass rate fell by at least 2 runs' worth: the rate drop times the smaller run count of the two files. 3/3 -> 1/3 regresses; 3/3 -> 2/3 and 2/3 -> 0/1 (one run can't lose two) are `down`, which may be noise.
+- Exit code: 1 if anything regressed, 0 if not, 2 for a missing or unreadable file. So `eval-run && eval-compare` can gate a change.
+- Runs that ended in an error (setup failed, no worktree) count in neither rate, as in eval-run's table; the `err` column shows them.
+- It notes when the two files used a different cases file, agent command or allow-list: then the numbers measure more than the harness change.
+- Needs only `python3`; it reuses eval-run's own counting (it must sit next to `eval-run`).
+
+Compare like with like: the same cases, the same `runs`. Comparing a weekly full run to a hook run with `--runs 1` mostly measures noise.
 
 ## Selective runs (tags)
 

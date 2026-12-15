@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""eval-compare: compare two eval-run result files case by case.
+
+  eval-compare                  the two newest eval-results/*.json of the current repo (older one first)
+  eval-compare OLD.json NEW.json
+  eval-compare --dir PATH       look for the two newest files in PATH instead
+
+For every case in both files: pass rate before and after, the change, and the change in median time, tokens and
+cost per run (agent + judge). Cases only in one file are listed apart. Ends with the overall pass rate of each file,
+the same over the cases they share, and the regressions.
+
+A case REGRESSED when its pass rate fell by at least 2 runs' worth: the rate drop times the smaller number of runs
+the two files have for it, so 3/3 -> 1/3 is a regression, while 3/3 -> 2/3 and 2/3 -> 0/1 (one run can't show two
+lost runs) are only "down". Exit code 1 when any case regressed, 0 otherwise,
+2 on bad input. Runs that ended in an error (no worktree, setup failed) are not counted in a rate, as in eval-run's
+table; they show in the err column. Results written before eval-run recorded time and tokens show "-" there.
+Needs only python3 (no PyYAML).
+"""
+import argparse, glob, importlib.machinery, importlib.util, json, os, subprocess, sys
+
+REGRESSION_RUNS = 2
+
+
+def load_eval_run():
+    """eval-run's own per-run figures and formatting, so the two tools always count the same way."""
+    sys.dont_write_bytecode = True  # no __pycache__ next to the toolkit's scripts
+    path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "eval-run")
+    loader = importlib.machinery.SourceFileLoader("eval_run", path)
+    spec = importlib.util.spec_from_loader("eval_run", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+ER = load_eval_run()
+
+
+def newest_two(d):
+    files = sorted(glob.glob(os.path.join(d, "*.json")))  # eval-run names them YYYYmmdd-HHMMSS.json
+    if len(files) < 2:
+        sys.exit("eval-compare: need two result files in %s, found %d" % (d, len(files)))
+    return files[-2], files[-1]
+
+
+def default_dir():
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    return os.path.join(top or ".", "eval-results")
+
+
+def load(path):
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        print("eval-compare: can't read %s: %s" % (path, e), file=sys.stderr)
+        sys.exit(2)
+    if not isinstance(d, dict) or not isinstance(d.get("results"), list):
+        print("eval-compare: %s is not an eval-run result file" % path, file=sys.stderr)
+        sys.exit(2)
+    return d
+
+
+def by_case(d):
+    """case id -> {"runs": [...done runs], "errors": n}, in the order cases first appear."""
+    out = {}
+    for r in d["results"]:
+        if not isinstance(r, dict) or "case" not in r:
+            continue
+        c = out.setdefault(r["case"], {"runs": [], "errors": 0})
+        if "error" in r:
+            c["errors"] = c["errors"] + 1
+        else:
+            c["runs"].append(r)
+    return out
+
+
+def rate(c):
+    n = len(c["runs"])
+    return (sum(bool(r.get("pass")) for r in c["runs"]), n)
+
+
+def fmt_rate(p, n):
+    return "%d/%d" % (p, n) if n else "-"
+
+
+def change(old, new, fmt):
+    if old is None and new is None:
+        return "-"
+    if old is None or new is None:
+        return "%s -> %s" % (fmt(old), fmt(new))
+    if old == 0:
+        return "%s -> %s" % (fmt(old), fmt(new))
+    return "%s -> %s (%+d%%)" % (fmt(old), fmt(new), round((new - old) * 100.0 / old))
+
+
+def fmt_secs(s):
+    return "-" if s is None else "%ds" % round(s)
+
+
+def print_rows(rows):
+    w = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    for i, r in enumerate(rows):
+        print("  ".join(x.ljust(w[j]) for j, x in enumerate(r)).rstrip())
+        if i == 0:
+            print("  ".join("-" * x for x in w))
+
+
+def overall(cases, ids):
+    p = sum(rate(cases[i])[0] for i in ids)
+    n = sum(rate(cases[i])[1] for i in ids)
+    return p, n
+
+
+def pct(p, n):
+    return "%d/%d (%d%%)" % (p, n, round(p * 100.0 / n)) if n else "0/0"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("files", nargs="*", metavar="FILE", help="OLD.json NEW.json (none: the two newest in --dir)")
+    ap.add_argument("--dir", help="where to look for the two newest files (default: <repo root>/eval-results)")
+    a = ap.parse_args()
+    if len(a.files) == 2:
+        old_path, new_path = a.files
+    elif not a.files:
+        old_path, new_path = newest_two(a.dir or default_dir())
+    else:
+        ap.error("give OLD.json and NEW.json, or nothing")
+
+    old_d, new_d = load(old_path), load(new_path)
+    old, new = by_case(old_d), by_case(new_d)
+    print("before: %s\nafter:  %s" % (old_path, new_path))
+    for k in ("cases_file", "agent_cmd"):
+        if old_d.get(k) != new_d.get(k):
+            print("note: %s differs: %r -> %r" % (k, old_d.get(k), new_d.get(k)))
+    if (old_d.get("allowed_tools") or []) != (new_d.get("allowed_tools") or []):
+        print("note: the agent's allowed tools differ between the two runs")
+    print()
+
+    shared = [c for c in new if c in old]
+    added = [c for c in new if c not in old]
+    removed = [c for c in old if c not in new]
+
+    rows = [("case", "before", "after", "change", "med time", "med tokens in", "med tokens out", "med cost", "err")]
+    regressions, downs, ups = [], [], []
+    for cid in shared:
+        (po, no), (pn, nn) = rate(old[cid]), rate(new[cid])
+        if no and nn:
+            drop = (po / float(no) - pn / float(nn)) * min(no, nn)
+            if drop >= REGRESSION_RUNS - 1e-9:
+                status = "REGRESSION"
+                regressions.append(cid)
+            elif drop > 1e-9:
+                status = "down"
+                downs.append(cid)
+            elif drop < -1e-9:
+                status = "up"
+                ups.append(cid)
+            else:
+                status = "same"
+        else:
+            status = "no runs"
+        mo, mn = ER.case_medians(old[cid]["runs"]), ER.case_medians(new[cid]["runs"])
+        errs = old[cid]["errors"], new[cid]["errors"]
+        rows.append((cid, fmt_rate(po, no), fmt_rate(pn, nn), status,
+                     change(mo["seconds"], mn["seconds"], fmt_secs),
+                     change(mo["input_tokens"], mn["input_tokens"], ER.fmt_tokens),
+                     change(mo["output_tokens"], mn["output_tokens"], ER.fmt_tokens),
+                     change(mo["cost_usd"], mn["cost_usd"], ER.fmt_cost),
+                     "%d -> %d" % errs if any(errs) else ""))
+    if shared:
+        print_rows(rows)
+    else:
+        print("no case is in both files")
+
+    for title, ids, src in (("new cases (only after)", added, new), ("gone cases (only before)", removed, old)):
+        if ids:
+            print("\n%s:" % title)
+            for cid in ids:
+                p, n = rate(src[cid])
+                m = ER.case_medians(src[cid]["runs"])
+                print("  %-30s %s  med %s, %s in, %s out, %s%s" % (
+                    cid, fmt_rate(p, n), fmt_secs(m["seconds"]), ER.fmt_tokens(m["input_tokens"]),
+                    ER.fmt_tokens(m["output_tokens"]), ER.fmt_cost(m["cost_usd"]),
+                    ", %d error(s)" % src[cid]["errors"] if src[cid]["errors"] else ""))
+
+    print("\noverall before: %s" % pct(*overall(old, list(old))))
+    print("overall after:  %s" % pct(*overall(new, list(new))))
+    if shared and (added or removed):
+        print("shared cases:   %s -> %s" % (pct(*overall(old, shared)), pct(*overall(new, shared))))
+    if ups:
+        print("up: %s" % ", ".join(ups))
+    if downs:
+        print("down (less than %d runs, may be noise): %s" % (REGRESSION_RUNS, ", ".join(downs)))
+    if regressions:
+        print("REGRESSIONS (%d): %s" % (len(regressions), ", ".join(regressions)))
+        sys.exit(1)
+    print("no regressions")
+
+
+if __name__ == "__main__":
+    main()
