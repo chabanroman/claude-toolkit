@@ -28,7 +28,7 @@ Run several searches over the period: generic (`bug`, `broken`, `doesn't work`, 
 step 0. Open the thread for every hit that looks real, including screenshots and files.
 
 ## 3. Keep only what this repo can fix
-Keep a report when the cause plausibly lives in THIS codebase (for a frontend: rendering, layout,
+Keep a report when the cause plausibly lives in this codebase (for a frontend: rendering, layout,
 wrong state, a dead button, broken filter, wrong copy, a client error; for a backend: wrong data,
 failing endpoint, job errors). Drop what belongs to another system, ops chatter, and threads
 already answered with "fixed" / "deployed".

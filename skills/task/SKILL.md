@@ -20,8 +20,8 @@ Request: $ARGUMENTS
 3. **Show the decision** in 2–3 lines: the class, the agent/skill/command, and the one reason. Don't ask for approval unless it's sub-tickets.
 
 4. **Execute.**
-   - **parallel**: launch all subagents in ONE message. Give each a self-contained prompt with the files it owns and what to return. When they finish, check for overlapping edits, then summarize.
-   - **sub-tickets**: draft each one (title, 2–4 line description, acceptance criteria as a checklist, rough order). Show the drafts and STOP. Create them in Linear under the parent issue only after I confirm, in the bound workspace and team.
+   - **parallel**: launch all subagents in one message. Give each a self-contained prompt with the files it owns and what to return. When they finish, check for overlapping edits, then summarize.
+   - **sub-tickets**: draft each one (title, 2–4 line description, acceptance criteria as a checklist, rough order). Show the drafts and stop. Create them in Linear under the parent issue only after I confirm, in the bound workspace and team.
    - everything else: do it.
 
 5. **Hand over** as `~/.claude/CLAUDE.md` says: what changed, what was verified, what wasn't, and the commit message.

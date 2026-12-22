@@ -41,5 +41,5 @@ Per issue: Sentry link · title · events/users in the period · verdict.
 - **fix**: cause in one sentence, files changed (`file:line`, one line each), how it was verified.
 - **needs-human / can't-reproduce**: why, and what you'd do.
 - **skipped**: one line each.
-End with ONE paste-ready commit message: imperative subject under ~70 chars, blank line, one
+End with one paste-ready commit message: imperative subject under ~70 chars, blank line, one
 bullet per fixed issue with its cause. No attribution trailers.

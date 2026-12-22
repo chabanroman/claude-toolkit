@@ -9,7 +9,7 @@ New here? Start with **First steps** in the guide: install, connect the services
 ## How it works
 
 - **Rules first.** `CLAUDE.md` (installed as `~/.claude/CLAUDE.md`) is the global rulebook: routing, Git policies, no AI mention, Linear binding, hand-over. A project's own `CLAUDE.md` sets its policy and wins where they disagree.
-- **Opus leads.** The main session runs on Opus, owns the design, plan and final check, hands bounded work to the agents and checks what comes back.
+- **Opus leads.** The main session runs on Opus, owns the design, plan and final check, hands bounded work to the agents and checks what comes back. Agents and `settings.json` name models by alias (`opus`, `sonnet`, `haiku`), never by pinned ID, so a new model release needs no edit here.
 - **Workflows are slash commands.** `/task`, `/pickup`, `/sentry-sweep`, `/slack-scan`, `/project-init`, `/release`: skills that run only when you type them. A project agent or skill with the same name overrides the toolkit's.
 - **Safety nets.** Attribution off in `settings.json`, the `commit-msg` hook strips AI trailers; git guard hooks are on the [roadmap](docs/ROADMAP.md).
 - **Same setup everywhere.** Symlinks into `~/.claude/` on the laptop (`git pull` updates), the setup script (`install.sh --cloud`) in cloud sessions and on the phone, claude.ai connectors for Linear, Slack and Sentry.
