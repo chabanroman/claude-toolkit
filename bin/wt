@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # wt <TICKET-ID> [slug] — a separate worktree + Claude session for one ticket, so several run in parallel.
-#   wt CDP-123              → ../<repo>-wt/cdp-123,          branch cdp-123
-#   wt CDP-123 fix-filters  → ../<repo>-wt/cdp-123-fix-filters, branch cdp-123-fix-filters
+#   wt ABC-123              → ../<repo>-wt/abc-123,          branch abc-123
+#   wt ABC-123 fix-filters  → ../<repo>-wt/abc-123-fix-filters, branch abc-123-fix-filters
 # Installs deps, then starts Claude there with Remote Control on (reachable from the phone).
 set -euo pipefail
 

@@ -27,14 +27,14 @@ claude-toolkit is my Claude Code setup: one set of rules, slash commands, agents
    Details: [MCP.md](../MCP.md).
 3. **Cloud sessions (phone, claude.ai/code):** add the setup script from the [README](../README.md#cloud-sessions-phone--claudeaicode) to the environment on claude.ai/code, once.
 4. **Set up each project, once:** open Claude in the repo and run `/project-init`. It drafts the project's `CLAUDE.md` (what it is, stack, checks, Git policy, Linear binding, rules), asks all its questions in one round, enables the commit-msg hook and lists what's still missing. Commit the result.
-5. **Take your first ticket:** `/pickup CDP-123` in the repo, or `wt CDP-123` from the terminal to work in its own worktree.
+5. **Take your first ticket:** `/pickup ABC-123` in the repo, or `wt ABC-123` from the terminal to work in its own worktree.
 
 ## Where to use what
 
 | Situation | Where | What to do |
 |---|---|---|
-| A ticket, at the desk | laptop terminal, in the repo | `/pickup CDP-123` |
-| Several tickets at once | laptop, one terminal each | `wt CDP-123`, `wt CDP-124`: own worktree, branch and session each |
+| A ticket, at the desk | laptop terminal, in the repo | `/pickup ABC-123` |
+| Several tickets at once | laptop, one terminal each | `wt ABC-123`, `wt ABC-124`: own worktree, branch and session each |
 | Anything else, or not sure how | any session | `/task <what you want>`, or just say it in plain words |
 | Errors in production | laptop or cloud, in the repo | `/sentry-sweep [24h\|7d]` |
 | Reports in Slack | laptop or cloud, in the repo | `/slack-scan [today\|this week]` |
@@ -49,7 +49,7 @@ claude-toolkit is my Claude Code setup: one set of rules, slash commands, agents
 | Type | What happens |
 |---|---|
 | `/task <anything>` | Claude classifies the request (inline / agent / skill / parallel / sub-tickets), shows the decision in 2–3 lines, then does it. Sub-tickets in Linear are only created after you say yes. |
-| `/pickup CDP-123` | Reads the Linear ticket (+ linked Sentry/Figma) → restates it → creates a branch → implements → runs the local gate (even with CI; reports the CI run if pushed) → commits / pushes / opens the PR as the project's **Git policy** says → drafts a Linear comment. Posts to Linear / moves to In Review only when you say yes. |
+| `/pickup ABC-123` | Reads the Linear ticket (+ linked Sentry/Figma) → restates it → creates a branch → implements → runs the local gate (even with CI; reports the CI run if pushed) → commits / pushes / opens the PR as the project's **Git policy** says → drafts a Linear comment. Posts to Linear / moves to In Review only when you say yes. |
 | *anything, in plain words* | The routing rules in `~/.claude/CLAUDE.md` still apply: ticket id → Linear first, Sentry link → Sentry first, wide search → Explore agent, independent parts → parallel agents. |
 | `/sentry-sweep [24h\|7d]` | Finds this project in Sentry, fixes the urgent and frequent errors, returns what changed + commit message. Needs Sentry logged in (`/mcp`). |
 | `/slack-scan [today\|3d\|this week] [#channel]` | Lists problems reported in Slack that this repo can fix, asks which ones to fix. |
@@ -86,7 +86,7 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 
 **Agent memory.** `neckbeard`, `rules-review`, `sentry-fix` and `slack-scout` keep notes per project in `.claude/agent-memory/<agent>/` inside the repo (codebase facts, `sentry-fix`'s list of noise to skip), so the next run starts warmer. Commit that folder or add it to `.gitignore`, as the project prefers. `browser-verify` keeps no memory; `sidequest` stops after 30 turns.
 
-**A project agent (or skill, from `skills/`) with the same name wins.** cdp2-frontend has its own, more specific versions of all six (plus `ds-docs` and the `/ticket` and `/commit-msg` commands), so there those run; everywhere else these do.
+**A project agent (or skill, from `skills/`) with the same name wins.** A project can keep its own, more specific versions of any of the six, so there those run; everywhere else these do.
 
 ## 4. Terminal helpers
 
@@ -94,7 +94,7 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 |---|---|
 | `crc` | Claude with Remote Control (drive it from the phone). |
 | `crcb` | Same, session named `<folder>:<branch>`. |
-| `wt CDP-123 [slug]` | New worktree `../<repo>-wt/cdp-123[-slug]` + branch + deps + Claude running `/pickup CDP-123`. Run it in several terminals for parallel tickets. `WT_BASE=origin/dev wt …` branches off dev. |
+| `wt ABC-123 [slug]` | New worktree `../<repo>-wt/abc-123[-slug]` + branch + deps + Claude running `/pickup ABC-123`. Run it in several terminals for parallel tickets. `WT_BASE=origin/dev wt …` branches off dev. |
 | `wt-clean` | Shows finished work: every worktree (`../<repo>-wt/`, `.claude/worktrees/`, …) and local branch that is merged (or whose PR is merged, via `gh`, for squash merges) and has no uncommitted changes. `wt-clean --yes` removes them and their branch on origin. Unmerged or dirty ones are kept. Claude runs it at the start of `/pickup` and after a merge. |
 | `eval-run [--cases FILE] [--only ID] [--runs N]` | In a repo that has `.claude/evals/cases.yaml`: runs each case in a throwaway worktree at its base commit through `claude -p`, runs the checks (and an LLM judge), repeats and prints pass rates. Use it before and after changing rules, skills, agents or hooks. [EVALS](EVALS.md). No evals in the project yet? Open Claude Code there and type: `Read ~/code/claude-toolkit/docs/BASE_EVALS_PROMPT.md and follow it.` Claude finds past fixes in git, writes the cases and checks them with `--dry-run`. |
 | `eval-compare [OLD.json NEW.json]` | Compares two eval results (by default the two newest in `eval-results/`): pass rate, time, tokens and cost per case, new and gone cases, regressions. Exits 1 if a case lost 2 or more runs. [EVALS](EVALS.md) |
@@ -103,7 +103,7 @@ Claude picks them by itself (routing rules); you can also name one: "ask neckbea
 
 ## 5. From the phone
 
-- **Laptop on:** `crc` (or `wt CDP-123`) on the laptop → Claude app → **Code** → open the session. Keep the laptop awake.
+- **Laptop on:** `crc` (or `wt ABC-123`) on the laptop → Claude app → **Code** → open the session. Keep the laptop awake.
 - **Laptop off:** Claude app → **Code** → New session → choose the repo. The toolkit arrives through the setup script (README), with Context7. Your laptop's MCP servers and locally enabled plugins don't come along; claude.ai connectors and a repo's committed `.mcp.json` do.
 
 Details: [MOBILE.md](../MOBILE.md).
