@@ -106,7 +106,7 @@ A full run is `cases x runs` agent sessions, so running everything after every s
 
 ## Running automatically
 
-The runner only measures; when to run is the project's choice. For CDP (see its `.claude/evals/README.md`): a local git `post-commit` hook runs `eval-run --changed-since HEAD~1 --runs 1` in the background after a commit that touched the harness, and a weekly `launchd` job on the Mac runs the full suite with `--runs 3`. Both go through one lock script so two runs never overlap.
+The runner only measures; when to run is the project's choice. One setup that works well: a local git `post-commit` hook runs `eval-run --changed-since HEAD~1 --runs 1` in the background after a commit that touched the harness, and a weekly `launchd` job on the Mac runs the full suite with `--runs 3`. Both go through one lock script so two runs never overlap.
 
 ## Setting up evals in a project that has none
 

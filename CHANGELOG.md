@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- README opens with a client-facing intro and highlights, and describes the `commit-msg` hook as optional per repo. Examples in the docs and `bin/wt` comments use neutral names (`ABC-123`, `my-app`) instead of a specific project. Added an MIT `LICENSE`.
 - `install.sh` sets `ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-5-6` and `ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-6` under `env` in `~/.claude/settings.json`: the installed CLI still mapped `opus` / `sonnet` to the 5.5 models, so the main session and every agent on those aliases now run on 5.6 in all projects. Drop the two lines once the CLI maps the aliases there itself.
 - Models: the guide now names Opus 5.6 as today's main-session model (`CLAUDE.md`, `docs/USAGE.md`, `docs/USAGE.uk.md`). Agents keep the `opus` / `sonnet` aliases and `install.sh` keeps `"model": "opus"`, so they follow new releases (Opus 5.6, Sonnet 5.6) without edits; no pinned model IDs are left. Agent and skill prompts say "one", "first", "this", "never", "stop" at normal volume instead of in capitals.
 - `bin/eval-run`: a judge answer with no JSON line (the judge tried to call a tool it doesn't have) is asked once more, with a note to answer with the JSON line only, so a grading hiccup no longer counts as the agent's failure. The JSON records `judge_attempts`, the usage of both attempts is summed, and a retried judge is printed as a `NOTE`.
