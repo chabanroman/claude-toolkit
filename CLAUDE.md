@@ -23,7 +23,7 @@ Project rules beat plugin skills: where a project's `CLAUDE.md` or design system
 
 ## Models: Opus leads
 
-The main session runs on **Opus** (`"model": "opus"` in `~/.claude/settings.json`, today Opus 5.6). Opus is the lead: it owns the design, the plan, the decisions and the final result.
+The main session runs on **Opus** (`"model": "opus"` in `~/.claude/settings.json`; `install.sh` points the `opus` and `sonnet` aliases at Opus 5.6 and Sonnet 5.6 through `env`). Opus is the lead: it owns the design, the plan, the decisions and the final result.
 
 - **Opus designs.** Architecture, data model, the plan, UI concepts, tricky logic and the final review stay with Opus. They are never handed to a cheaper model.
 - **Opus decides who does each part.** Before delegating, ask: is it faster *and* just as good done by another model? If the brief would be nearly as long as the work, or the part needs judgment, do it yourself.

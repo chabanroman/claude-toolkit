@@ -92,6 +92,17 @@ if [ "$(jq -r '.model // ""' "$settings")" != "opus" ]; then
   echo "set model to opus in $settings"
 fi
 
+# Point the opus / sonnet aliases at the current models until Claude Code maps them there itself.
+# Agents keep `model: opus` / `model: sonnet`; only these two lines change on the next release.
+model_env='{"ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6", "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-6"}'
+if [ "$(jq -c --argjson m "$model_env" '(.env // {}) | with_entries(select(.key | IN($m | keys[]))) == $m' "$settings")" != "true" ]; then
+  mkdir -p "$backup"
+  cp "$settings" "$backup/settings.json"
+  tmp="$(mktemp)"
+  jq --argjson m "$model_env" '.env = ((.env // {}) + $m)' "$settings" > "$tmp" && mv "$tmp" "$settings"
+  echo "pointed opus/sonnet aliases at claude-opus-5-6 / claude-sonnet-5-6 in $settings"
+fi
+
 # Curated plugins (docs/PLUGINS.md). Adds only missing keys: a plugin you turned off (false) stays off.
 toolkit_plugins="frontend-design@claude-plugins-official typescript-lsp@claude-plugins-official security-guidance@claude-plugins-official document-skills@anthropic-agent-skills"
 plugins_jq='
