@@ -6,7 +6,7 @@ I built it for my own daily work on Vue 3 + TypeScript products with Linear, Sla
 
 **Highlights**
 
-- **Ticket to PR in one command.** `/pickup ABC-123` reads the Linear ticket and linked Sentry or Figma items, creates a branch, implements, runs your local checks and drafts the PR text and the Linear update. Nothing is sent without your yes.
+- **Ticket to PR in one command.** `/pickup ABC-123` reads the Linear ticket and linked Sentry or Figma items, creates a branch, implements, runs your local checks and drafts the PR text and the Linear update. Nothing is posted to Linear without your yes, and commits and pushes follow the project's Git policy.
 - **Evals for the harness.** `eval-run` replays real past tasks from your git history in throwaway worktrees and reports pass rate, time, tokens and cost; `eval-compare` flags regressions between two runs. Rule changes get measured, not guessed.
 - **Safe by default.** Read-only review agents, a parsed-command guard for eval runs, per-project Git policy (`hand-over`, `ask` or `autonomous`), no direct commits to `main` or `dev`.
 - **Same setup everywhere.** Symlinks on the laptop (`git pull` is the update), a setup script for cloud and phone sessions, no secrets in the repo.
